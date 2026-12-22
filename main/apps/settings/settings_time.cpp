@@ -607,11 +607,6 @@ void SettingsApp::onRtcApply(lv_event_t *e)
         .year = self->_draft_year, .month = self->_draft_month, .day = self->_draft_day,
         .hour = self->_draft_hour, .minute = self->_draft_min,
     };
-    if (!ClockService::canStoreLocalTime(draft)) {
-        lv_label_set_text(self->_rtc_msg_lbl, tr("时间超出范围", "Time out of range"));
-        lv_obj_set_style_text_color(self->_rtc_msg_lbl, theme::color(theme::kAccentCoralFg), 0);
-        return;
-    }
     if (wifi.setManualTime(draft)) {
         SoundService::instance().play(SoundEffect::COMPLETE);
         self->_rtc_saved = true;
@@ -619,6 +614,9 @@ void SettingsApp::onRtcApply(lv_event_t *e)
         if (self->_on_time_changed) {
             self->_on_time_changed();
         }
+    } else if (!ClockService::canStoreLocalTime(draft)) {
+        lv_label_set_text(self->_rtc_msg_lbl, tr("时间超出范围", "Time out of range"));
+        lv_obj_set_style_text_color(self->_rtc_msg_lbl, theme::color(theme::kAccentCoralFg), 0);
     } else {
         const auto state = wifi.status().state;
         lv_label_set_text(self->_rtc_msg_lbl,

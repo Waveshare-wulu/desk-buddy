@@ -28,6 +28,15 @@ uint8_t decToBcd(uint8_t dec)
     return static_cast<uint8_t>(((dec / 10) << 4) | (dec % 10));
 }
 
+bool validCalendarFields(const DateTime &date)
+{
+    return date.month >= 1 && date.month <= 12 &&
+           date.day >= 1 && date.day <= ClockService::daysInMonth(date.year, date.month) &&
+           date.hour >= 0 && date.hour <= 23 &&
+           date.minute >= 0 && date.minute <= 59 &&
+           date.second >= 0 && date.second <= 59;
+}
+
 time_t epochAtOffset(const DateTime &dt, int offsetSeconds)
 {
     struct tm rtc{};
@@ -141,11 +150,7 @@ bool ClockService::readRtc(DateTime &out)
 
     out.valid = !os_stopped &&
                 out.year >= 2023 && out.year <= 2099 &&
-                out.month >= 1 && out.month <= 12 &&
-                out.day >= 1 && out.day <= daysInMonth(out.year, out.month) &&
-                out.hour >= 0 && out.hour <= 23 &&
-                out.minute >= 0 && out.minute <= 59 &&
-                out.second >= 0 && out.second <= 59 &&
+                validCalendarFields(out) &&
                 inRtcRange(epochAtOffset(out, kRtcOffsetSeconds));
 
     return true;
@@ -172,7 +177,7 @@ bool ClockService::writeRtc(const DateTime &dt)
 
 bool ClockService::canStoreLocalTime(const DateTime &date)
 {
-    return date.year >= 2024 && date.year <= 2099 &&
+    return date.year >= 2024 && date.year <= 2099 && validCalendarFields(date) &&
            inRtcRange(epochAtOffset(date, instance().utcOffsetMinutes() * 60));
 }
 

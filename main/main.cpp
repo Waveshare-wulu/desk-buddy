@@ -296,6 +296,7 @@ void chooseStartupLanguage(PowerOverlay &overlay, lv_display_t *display)
 
     auto &storage = StorageService::instance();
     i18n::Lang language;
+    bool retrying = false;
     for (;;) {
         if (xQueueReceive(selections, &language, portMAX_DELAY) != pdTRUE) {
             continue;
@@ -305,6 +306,11 @@ void chooseStartupLanguage(PowerOverlay &overlay, lv_display_t *display)
         if (storage.updateSettings(settings) && storage.saveOnboardingStep(OnboardingStep::BUTTON_GUIDE)) {
             break;
         }
+        if (retrying) {
+            ESP_LOGW(TAG, "Continuing onboarding without saved progress");
+            break;
+        }
+        retrying = true;
         runOnLvgl([&overlay]() { overlay.showLanguageSaveError(); });
     }
     runOnLvgl([&]() {
@@ -580,15 +586,17 @@ extern "C" void app_main(void)
             case SystemAction::TOGGLE_MUTE:
                 toggleMute(ui, apps);
                 break;
-            case SystemAction::MARK_BUTTON_GUIDE_SEEN:
-                if (StorageService::instance().saveOnboardingStep(OnboardingStep::COMPLETE)) {
-                    ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
-                    ui.power_overlay.close();
-                    esp_lv_adapter_unlock();
-                } else {
-                    ESP_LOGE(TAG, "Could not save button guide acknowledgment");
+            case SystemAction::MARK_BUTTON_GUIDE_SEEN: {
+                auto &storage = StorageService::instance();
+                if (i18n::languageFromSetting(storage.getSettings().language) != i18n::getLanguage() ||
+                    !storage.saveOnboardingStep(OnboardingStep::COMPLETE)) {
+                    ESP_LOGW(TAG, "Onboarding will resume on next boot");
                 }
+                ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
+                ui.power_overlay.close();
+                esp_lv_adapter_unlock();
                 break;
+            }
         }
     }
 }

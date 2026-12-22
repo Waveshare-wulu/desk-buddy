@@ -661,6 +661,9 @@ void WifiTimeService::scheduleBootSync()
 
 bool WifiTimeService::setManualTime(const DateTime &date)
 {
+    if (!ClockService::canStoreLocalTime(date)) {
+        return false;
+    }
     const std::lock_guard lock(_mutex);
     if (isConnecting(_status.state) || isProvisioning(_status.state)) {
         return false;

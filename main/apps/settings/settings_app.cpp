@@ -25,7 +25,7 @@ constexpr int kSide = kPadScreen;
 constexpr int kCardWidth = kContentWidth;
 constexpr int kGridWidth = kColumnWidth;
 constexpr int kGridGap = kCardGap;
-constexpr const char *kVersion = "v1.0.1";
+constexpr const char *kVersion = "v1.1.0";
 
 struct PageStyle {
     i18n::Text title;

@@ -1,4 +1,5 @@
 #include "db_home_header.hpp"
+#include "ui/i18n/db_i18n.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -15,6 +16,8 @@
 #include "ui/theme/db_theme.hpp"
 
 namespace desk_buddy {
+
+using i18n::tr;
 
 namespace {
 
@@ -60,7 +63,7 @@ void applyHomeMalletAngle(void *context, int32_t angle, size_t)
 void HomeHeader::create(lv_obj_t *dashboard, lv_obj_t *home, Callbacks cbs)
 {
     _cbs = std::move(cbs);
-    _rng = RandomEngine([]() -> uint32_t { return esp_random(); });
+    _rng = RandomEngine([]() -> uint32_t { return esp_random(); }, i18n::getLanguage());
     buildMinusOneScreen(dashboard);
     buildMainPageMotto(home);
 
@@ -123,7 +126,7 @@ void HomeHeader::buildMinusOneScreen(lv_obj_t *page0_main_obj)
     makeCardInteractive(fish_card, onTouchPressed, onFishCardClicked, this);
 
     lv_obj_t *fish_title = lv_label_create(fish_card);
-    lv_label_set_text(fish_title, "直接敲");
+    lv_label_set_text(fish_title, tr("直接敲", "Fish"));
     lv_obj_set_style_text_font(fish_title, theme::fontSm(), 0);
     lv_obj_set_style_text_color(fish_title, theme::color(theme::kAccentAmberFg), 0);
     lv_obj_align(fish_title, LV_ALIGN_TOP_LEFT, 0, 0);
@@ -145,7 +148,7 @@ void HomeHeader::buildMinusOneScreen(lv_obj_t *page0_main_obj)
     _mallet_knock.attach(applyHomeMalletAngle, _m1_mallet);
 
     lv_obj_t *fish_hint = lv_label_create(fish_card);
-    lv_label_set_text(fish_hint, "轻点功德 +1");
+    lv_label_set_text(fish_hint, tr("轻点功德 +1", "Tap for Merit +1"));
     lv_obj_set_style_text_font(fish_hint, theme::fontSm(), 0);
     lv_obj_set_style_text_color(fish_hint, theme::color(0xA6692A), 0);
     lv_obj_align(fish_hint, LV_ALIGN_BOTTOM_MID, 0, 2);
@@ -157,13 +160,13 @@ void HomeHeader::buildMinusOneScreen(lv_obj_t *page0_main_obj)
     makeCardInteractive(off_card, onTouchPressed, onTimeCardClicked, this);
 
     _m1_off_title_lbl = lv_label_create(off_card);
-    lv_label_set_text(_m1_off_title_lbl, "下班自由进度");
+    lv_label_set_text(_m1_off_title_lbl, tr("下班自由进度", "Workday progress"));
     lv_obj_set_style_text_font(_m1_off_title_lbl, theme::fontSm(), 0);
     lv_obj_set_style_text_color(_m1_off_title_lbl, theme::color(theme::kAccentMintFg), 0);
     lv_obj_align(_m1_off_title_lbl, LV_ALIGN_TOP_LEFT, 0, 0);
 
     _m1_off_right_lbl = lv_label_create(off_card);
-    lv_label_set_text(_m1_off_right_lbl, "目标 18:00");
+    lv_label_set_text(_m1_off_right_lbl, tr("目标 18:00", "Ends 18:00"));
     lv_obj_set_style_text_font(_m1_off_right_lbl, theme::fontSm(), 0);
     lv_obj_set_style_text_color(_m1_off_right_lbl, theme::color(theme::kTextPrimary), 0);
     lv_obj_align(_m1_off_right_lbl, LV_ALIGN_TOP_RIGHT, 0, 0);
@@ -180,7 +183,7 @@ void HomeHeader::buildMinusOneScreen(lv_obj_t *page0_main_obj)
     makeCardInteractive(fort_card, onTouchPressed, onFortuneCardClicked, this);
 
     lv_obj_t *ft_title = lv_label_create(fort_card);
-    lv_label_set_text(ft_title, "今日运势");
+    lv_label_set_text(ft_title, tr("今日运势", "Fortune"));
     lv_obj_set_style_text_font(ft_title, theme::fontSm(), 0);
     lv_obj_set_style_text_color(ft_title, theme::color(theme::kAccentCoralFg), 0);
     lv_obj_align(ft_title, LV_ALIGN_TOP_LEFT, 0, 0);
@@ -213,13 +216,13 @@ void HomeHeader::buildMinusOneScreen(lv_obj_t *page0_main_obj)
     makeCardInteractive(food_card, onTouchPressed, onFoodCardClicked, this);
 
     lv_obj_t *fd_title = lv_label_create(food_card);
-    lv_label_set_text(fd_title, "今天吃啥");
+    lv_label_set_text(fd_title, tr("今天吃啥", "Pick a meal"));
     lv_obj_set_style_text_font(fd_title, theme::fontSm(), 0);
     lv_obj_set_style_text_color(fd_title, theme::color(theme::kAccentVioletFg), 0);
     lv_obj_align(fd_title, LV_ALIGN_TOP_LEFT, 0, 0);
 
     lv_obj_t *fd_reroll = lv_label_create(food_card);
-    lv_label_set_text(fd_reroll, "换一个");
+    lv_label_set_text(fd_reroll, tr("换一个", "Redraw"));
     lv_obj_set_style_text_font(fd_reroll, theme::fontSm(), 0);
     lv_obj_set_style_text_color(fd_reroll, theme::color(theme::kAccentViolet), 0);
     lv_obj_align(fd_reroll, LV_ALIGN_TOP_RIGHT, 0, 0);
@@ -232,7 +235,7 @@ void HomeHeader::buildMinusOneScreen(lv_obj_t *page0_main_obj)
     lv_obj_align(_m1_food_name_lbl, LV_ALIGN_LEFT_MID, 0, 2);
 
     lv_obj_t *fd_hint = lv_label_create(food_card);
-    lv_label_set_text(fd_hint, "轻点直接随机抽");
+    lv_label_set_text(fd_hint, tr("轻点直接随机抽", "Tap to pick"));
     lv_obj_set_style_text_font(fd_hint, theme::fontSm(), 0);
     lv_obj_set_style_text_color(fd_hint, theme::color(theme::kTextSecondary), 0);
     lv_obj_align(fd_hint, LV_ALIGN_BOTTOM_LEFT, 0, 0);
@@ -266,7 +269,7 @@ void HomeHeader::refreshClockAndStats()
     if (_motto_label) {
         const char *text = _motto_text;
         if (!dt.valid) {
-            text = time_syncing ? "正在自动校时…" : "时间未校准 · 轻点去校时 ›";
+            text = time_syncing ? tr("正在自动校时…", "Syncing clock…") : tr("时间未校准 · 轻点去校时 ›", "Clock unset · Tap to set ›");
         }
         if (std::strcmp(lv_label_get_text(_motto_label), text) != 0) {
             lv_label_set_text(_motto_label, text);
@@ -286,10 +289,10 @@ void HomeHeader::refreshClockAndStats()
 
     if (_m1_date_lbl) {
         if (dt.valid) {
-            std::snprintf(buf, sizeof(buf), "%02d月%02d日 · %s",
-                          dt.month, dt.day, ClockService::weekdayChinese(dt.weekday));
+            std::snprintf(buf, sizeof(buf), tr("%02d月%02d日 · %s", "%02d/%02d · %s"),
+                          dt.month, dt.day, ClockService::weekdayLabel(dt.weekday));
         } else {
-            std::snprintf(buf, sizeof(buf), "时间未校准");
+            std::snprintf(buf, sizeof(buf), "%s", tr("时间未校准", "Clock unset"));
         }
         lv_label_set_text(_m1_date_lbl, buf);
     }
@@ -305,18 +308,18 @@ void HomeHeader::refreshClockAndStats()
 
     if (_m1_clock_sub_lbl) {
         if (!ow.time_valid) {
-            lv_label_set_text(_m1_clock_sub_lbl, time_syncing ? "正在自动校时…" : "轻点去校时 ›");
+            lv_label_set_text(_m1_clock_sub_lbl, time_syncing ? tr("正在自动校时…", "Syncing clock…") : tr("轻点去校时 ›", "Set clock ›"));
             lv_obj_set_style_text_color(_m1_clock_sub_lbl, theme::color(calibration_color), 0);
         } else if (ow.phase == WorkDayPhase::INVALID) {
-            lv_label_set_text(_m1_clock_sub_lbl, "请调整上下班时间");
+            lv_label_set_text(_m1_clock_sub_lbl, tr("请调整上下班时间", "Set work hours"));
             lv_obj_set_style_text_color(_m1_clock_sub_lbl, theme::color(theme::kAccentCoralFg), 0);
         } else if (ow.phase == WorkDayPhase::OFF_WORK) {
-            lv_label_set_text(_m1_clock_sub_lbl, "已经下班啦!");
+            lv_label_set_text(_m1_clock_sub_lbl, tr("已经下班啦!", "You're off!"));
             lv_obj_set_style_text_color(_m1_clock_sub_lbl, theme::color(theme::kAccentMintFg), 0);
         } else {
             const int32_t h = ow.remaining_seconds / 3600;
             const int32_t m = (ow.remaining_seconds % 3600) / 60;
-            std::snprintf(buf, sizeof(buf), "%s %02ld:%02ld", before_work ? "距上班" : "距下班",
+            std::snprintf(buf, sizeof(buf), "%s %02ld:%02ld", before_work ? tr("距上班", "Starts in") : tr("距下班", "Off in"),
                           static_cast<long>(h), static_cast<long>(m));
             lv_label_set_text(_m1_clock_sub_lbl, buf);
             lv_obj_set_style_text_color(_m1_clock_sub_lbl,
@@ -328,25 +331,25 @@ void HomeHeader::refreshClockAndStats()
         lv_obj_set_style_text_color(_m1_off_right_lbl,
             theme::color(ow.time_valid ? theme::kTextPrimary : theme::kAccentAmberFg), 0);
         if (!ow.time_valid) {
-            lv_label_set_text(_m1_off_title_lbl, "下班倒计时 · 待校准时间");
+            lv_label_set_text(_m1_off_title_lbl, tr("下班倒计时 · 待校准时间", "Countdown paused"));
             lv_obj_set_style_text_color(_m1_off_title_lbl, theme::color(theme::kAccentAmberFg), 0);
-            lv_label_set_text(_m1_off_right_lbl, "去校时 ›");
+            lv_label_set_text(_m1_off_right_lbl, tr("去校时 ›", "Set clock ›"));
         } else if (ow.phase == WorkDayPhase::INVALID) {
-            lv_label_set_text(_m1_off_title_lbl, "请调整上下班时间");
+            lv_label_set_text(_m1_off_title_lbl, tr("请调整上下班时间", "Set work hours"));
             lv_obj_set_style_text_color(_m1_off_title_lbl, theme::color(theme::kAccentCoralFg), 0);
-            lv_label_set_text(_m1_off_right_lbl, "去修改");
+            lv_label_set_text(_m1_off_right_lbl, tr("去修改", "Edit"));
         } else if (before_work) {
-            lv_label_set_text(_m1_off_title_lbl, "尚未到上班时间");
+            lv_label_set_text(_m1_off_title_lbl, tr("尚未到上班时间", "Before work"));
             lv_obj_set_style_text_color(_m1_off_title_lbl, theme::color(theme::kAccentCyanFg), 0);
-            lv_label_set_text_fmt(_m1_off_right_lbl, "上班 %02d:%02d", cfg.work_start_hour, cfg.work_start_min);
+            lv_label_set_text_fmt(_m1_off_right_lbl, tr("上班 %02d:%02d", "Starts %02d:%02d"), cfg.work_start_hour, cfg.work_start_min);
         } else if (ow.phase == WorkDayPhase::OFF_WORK) {
-            lv_label_set_text(_m1_off_title_lbl, "今日已下班，尽情放松吧");
+            lv_label_set_text(_m1_off_title_lbl, tr("今日已下班，尽情放松吧", "You're off the clock"));
             lv_obj_set_style_text_color(_m1_off_title_lbl, theme::color(theme::kAccentMintFg), 0);
             lv_label_set_text(_m1_off_right_lbl, "100%");
         } else {
-            lv_label_set_text(_m1_off_title_lbl, "下班自由进度条");
+            lv_label_set_text(_m1_off_title_lbl, tr("下班自由进度条", "Workday progress"));
             lv_obj_set_style_text_color(_m1_off_title_lbl, theme::color(theme::kAccentMintFg), 0);
-            std::snprintf(buf, sizeof(buf), "%d%% · 目标 %02u:%02u",
+            std::snprintf(buf, sizeof(buf), tr("%d%% · 目标 %02u:%02u", "%d%% · Ends %02u:%02u"),
                           ow.progress_percent, cfg.offwork_hour, cfg.offwork_min);
             lv_label_set_text(_m1_off_right_lbl, buf);
         }
@@ -363,7 +366,7 @@ void HomeHeader::refreshClockAndStats()
 void HomeHeader::refreshDailyContent()
 {
     const DateTime dt = ClockService::instance().getNow();
-    const DailyFortune f = FortuneEngine::generate(dt.year, dt.month, dt.day, dt.valid, 20261120u);
+    const DailyFortune f = FortuneEngine::generate(dt.year, dt.month, dt.day, dt.valid, 20261120u, i18n::getLanguage());
 
     if (_m1_fortune_stars_lbl) {
         std::string stars;
@@ -377,7 +380,7 @@ void HomeHeader::refreshDailyContent()
     }
     if (_m1_fortune_yi_lbl) {
         char buf[96];
-        std::snprintf(buf, sizeof(buf), "宜：%s", f.yi_text);
+        std::snprintf(buf, sizeof(buf), tr("宜：%s", "Do: %s"), f.yi_text);
         lv_label_set_text(_m1_fortune_yi_lbl, buf);
     }
 }

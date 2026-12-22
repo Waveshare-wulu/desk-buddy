@@ -7,23 +7,25 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
 struct KeySpec {
     KinOp op;
-    const char *label;
+    i18n::Text label;
 };
 
 constexpr KeySpec kKeypad[10] = {
-    {KinOp::FATHER,          "父"},
-    {KinOp::MOTHER,          "母"},
-    {KinOp::OLDER_BROTHER,   "兄"},
-    {KinOp::YOUNGER_BROTHER, "弟"},
-    {KinOp::OLDER_SISTER,    "姐"},
-    {KinOp::YOUNGER_SISTER,  "妹"},
-    {KinOp::HUSBAND,         "夫"},
-    {KinOp::WIFE,            "妻"},
-    {KinOp::SON,             "子"},
-    {KinOp::DAUGHTER,        "女"},
+    {KinOp::FATHER,          {"父", "Dad"}},
+    {KinOp::MOTHER,          {"母", "Mom"}},
+    {KinOp::OLDER_BROTHER,   {"兄", "Older\nbrother"}},
+    {KinOp::YOUNGER_BROTHER, {"弟", "Younger\nbrother"}},
+    {KinOp::OLDER_SISTER,    {"姐", "Older\nsister"}},
+    {KinOp::YOUNGER_SISTER,  {"妹", "Younger\nsister"}},
+    {KinOp::HUSBAND,         {"夫", "Husband"}},
+    {KinOp::WIFE,            {"妻", "Wife"}},
+    {KinOp::SON,             {"子", "Son"}},
+    {KinOp::DAUGHTER,        {"女", "Daughter"}},
 };
 }
 
@@ -50,7 +52,7 @@ void RelativeCalcApp::buildUi()
         theme::kAccentMintFg,
         DeskBuddyApp::onBackBtnClicked,
         this,
-        _gender == SelfGender::MALE ? "我是男" : "我是女",
+        _gender == SelfGender::MALE ? tr("我是男", "Male") : tr("我是女", "Female"),
         onGenderToggle
     );
     lv_obj_set_width(top.action_btn, 104);
@@ -65,7 +67,8 @@ void RelativeCalcApp::buildUi()
     _path_lbl = lv_label_create(card);
     lv_obj_set_width(_path_lbl, LV_PCT(100));
     lv_obj_set_height(_path_lbl, lv_font_get_line_height(theme::fontSm()));
-    lv_label_set_long_mode(_path_lbl, LV_LABEL_LONG_DOT);
+    lv_label_set_long_mode(_path_lbl, i18n::getLanguage() == i18n::Lang::EN_US
+        ? LV_LABEL_LONG_SCROLL_CIRCULAR : LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(_path_lbl, theme::fontSm(), 0);
     lv_obj_set_style_text_color(_path_lbl, theme::color(theme::kTextSecondary), 0);
     lv_obj_align(_path_lbl, LV_ALIGN_TOP_LEFT, 0, 0);
@@ -98,7 +101,9 @@ void RelativeCalcApp::buildUi()
 
         for (int i = 0; i < 5; ++i) {
             const auto &spec = kKeypad[start_idx + i];
-            lv_obj_t *b = theme::createPillButton(row, spec.label, theme::kBgCard, theme::kTextPrimary, 82, 58, theme::fontLg());
+            const auto *key_font = i18n::getLanguage() == i18n::Lang::EN_US ? theme::fontSm() : theme::fontLg();
+            lv_obj_t *b = theme::createPillButton(row, tr(spec.label), theme::kBgCard, theme::kTextPrimary, 82, 58, key_font);
+            lv_obj_set_style_text_align(lv_obj_get_child(b, 0), LV_TEXT_ALIGN_CENTER, 0);
             lv_obj_set_style_radius(b, 16, 0);
             lv_obj_set_style_border_width(b, 1, 0);
             lv_obj_set_style_border_color(b, theme::color(theme::kBorderSubtle), 0);
@@ -121,13 +126,13 @@ void RelativeCalcApp::buildUi()
     lv_obj_set_flex_align(ctrl, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_clear_flag(ctrl, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *undo = theme::createPillButton(ctrl, "撤销一步", theme::kBgCard, theme::kTextPrimary, theme::kColumnWidth, 58, theme::fontMd());
+    lv_obj_t *undo = theme::createPillButton(ctrl, tr("撤销一步", "Undo"), theme::kBgCard, theme::kTextPrimary, theme::kColumnWidth, 58, theme::fontMd());
     lv_obj_set_style_radius(undo, 20, 0);
     lv_obj_set_style_border_width(undo, 1, 0);
     lv_obj_set_style_border_color(undo, theme::color(theme::kBorderSubtle), 0);
     lv_obj_add_event_cb(undo, onUndoClicked, LV_EVENT_CLICKED, this);
 
-    lv_obj_t *clr = theme::createPillButton(ctrl, "全部清空", theme::kBgCard, theme::kAccentCoralFg, theme::kColumnWidth, 58, theme::fontMd());
+    lv_obj_t *clr = theme::createPillButton(ctrl, tr("全部清空", "Clear"), theme::kBgCard, theme::kAccentCoralFg, theme::kColumnWidth, 58, theme::fontMd());
     lv_obj_set_style_radius(clr, 20, 0);
     lv_obj_set_style_border_width(clr, 1, 0);
     lv_obj_set_style_border_color(clr, theme::color(theme::kBorderSubtle), 0);
@@ -136,8 +141,9 @@ void RelativeCalcApp::buildUi()
 
 void RelativeCalcApp::refreshDisplay()
 {
-    const std::string path = RelativeEngine::formatPath(_chain);
-    const RelativeResult res = RelativeEngine::evaluate(_chain, _gender);
+    const auto language = i18n::getLanguage();
+    const std::string path = RelativeEngine::formatPath(_chain, language);
+    const RelativeResult res = RelativeEngine::evaluate(_chain, _gender, language);
 
     if (_path_lbl) lv_label_set_text(_path_lbl, path.c_str());
     if (_title_lbl) {
@@ -150,7 +156,7 @@ void RelativeCalcApp::refreshDisplay()
             res.primary_title.size() > 15 ? theme::fontLg() : theme::fontXl(), 0);
     }
     if (_note_lbl) {
-        lv_label_set_text(_note_lbl, res.note.empty() ? "可继续叠加下一层关系" : res.note.c_str());
+        lv_label_set_text(_note_lbl, res.note.empty() ? tr("可继续叠加下一层关系", "Add another relationship to continue") : res.note.c_str());
     }
 }
 
@@ -175,7 +181,7 @@ void RelativeCalcApp::onGenderToggle(lv_event_t *e)
     SoundService::instance().play(SoundEffect::CLICK);
     self->_gender = (self->_gender == SelfGender::MALE) ? SelfGender::FEMALE : SelfGender::MALE;
     if (self->_gender_lbl) {
-        lv_label_set_text(self->_gender_lbl, self->_gender == SelfGender::MALE ? "我是男" : "我是女");
+        lv_label_set_text(self->_gender_lbl, self->_gender == SelfGender::MALE ? tr("我是男", "Male") : tr("我是女", "Female"));
     }
     self->refreshDisplay();
 }

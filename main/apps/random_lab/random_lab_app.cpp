@@ -15,10 +15,12 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
 struct ToolStyle {
-    const char *title;
-    const char *subtitle;
+    i18n::Text title;
+    i18n::Text subtitle;
     uint32_t accent;
     uint32_t soft;
     uint32_t fg;
@@ -26,14 +28,14 @@ struct ToolStyle {
 };
 
 constexpr ToolStyle kTools[] = {
-    {"今天吃什么", "5类美食随心抽", theme::kAccentOrange, theme::kAccentOrangeSoft, theme::kAccentOrangeFg, &db_icon_rl_eat},
-    {"答案之书", "默念问题找启示", theme::kAccentViolet, theme::kAccentVioletSoft, theme::kAccentVioletFg, &db_icon_rl_answers},
-    {"抛硬币", "正反面交给天意", theme::kAccentAmber, theme::kAccentAmberSoft, theme::kAccentAmberFg, &db_icon_rl_coin},
-    {"摇骰子", "1~3颗点数投掷", theme::kAccentMint, theme::kAccentMintSoft, theme::kAccentMintFg, &db_icon_rl_dice},
-    {"随机数", "自定义区间抽取", theme::kAccentCyan, theme::kAccentCyanSoft, theme::kAccentCyanFg, &db_icon_rl_number},
+    {{"今天吃什么", "Pick a meal"}, {"5类美食随心抽", "Can't decide what to eat?"}, theme::kAccentOrange, theme::kAccentOrangeSoft, theme::kAccentOrangeFg, &db_icon_rl_eat},
+    {{"答案之书", "Answer Book"}, {"默念问题找启示", "Think of a question"}, theme::kAccentViolet, theme::kAccentVioletSoft, theme::kAccentVioletFg, &db_icon_rl_answers},
+    {{"抛硬币", "Flip a coin"}, {"正反面交给天意", "Heads or tails"}, theme::kAccentAmber, theme::kAccentAmberSoft, theme::kAccentAmberFg, &db_icon_rl_coin},
+    {{"摇骰子", "Roll dice"}, {"1~3颗点数投掷", "Roll 1 to 3 dice"}, theme::kAccentMint, theme::kAccentMintSoft, theme::kAccentMintFg, &db_icon_rl_dice},
+    {{"随机数", "Random number"}, {"自定义区间抽取", "Pick a range"}, theme::kAccentCyan, theme::kAccentCyanSoft, theme::kAccentCyanFg, &db_icon_rl_number},
 };
-constexpr const char *kFoodCatNames[] = {"全部", "中餐", "面粉", "快餐", "小吃"};
-constexpr const char *kDicePrompt = "轻点托盘或摇一摇";
+constexpr i18n::Text kFoodCatNames[] = {{"全部", "All"}, {"中餐", "Mains"}, {"面粉", "Noodles"}, {"快餐", "Quick meals"}, {"小吃", "Snacks"}};
+constexpr i18n::Text kDicePrompt{"轻点托盘或摇一摇", "Tap the tray or shake"};
 constexpr int kSide = theme::kPadScreen;
 constexpr int kCardWidth = theme::kContentWidth;
 constexpr int kGridWidth = theme::kColumnWidth;
@@ -127,7 +129,7 @@ lv_obj_t *makeSelector(lv_obj_t *parent, const char *text, int width, uint32_t a
 
 RandomLabApp::RandomLabApp()
     : DeskBuddyApp("deskbuddy.random_lab", i18n::tr(i18n::StrId::APP_RANDOM_LAB), &db_icon_random_lab, 1)
-    , _rng([]() -> uint32_t { return esp_random(); })
+    , _rng([]() -> uint32_t { return esp_random(); }, i18n::getLanguage())
 {
 }
 
@@ -194,7 +196,7 @@ void RandomLabApp::buildUi()
     const auto top = theme::createAppTopBar(root, "", theme::kAccentVioletFg, onBackClicked, this);
     _back_btn = top.back_btn;
     _title_lbl = top.title_label;
-    auto *shake_hint = theme::createBadge(top.bar, "支持摇一摇", theme::kBgCanvas, theme::kTextMuted);
+    auto *shake_hint = theme::createBadge(top.bar, tr("支持摇一摇", "Shake to play"), theme::kBgCanvas, theme::kTextMuted);
     lv_obj_clear_flag(shake_hint, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_align(shake_hint, LV_ALIGN_RIGHT_MID, 0, 0);
 
@@ -206,8 +208,8 @@ void RandomLabApp::buildUi()
 void RandomLabApp::updateTopBar()
 {
     const auto &tool = kTools[static_cast<int>(_active_tab)];
-    lv_label_set_text_static(lv_obj_get_child(_back_btn, 0), _in_hub ? "‹ 返回" : "‹ 列表");
-    lv_label_set_text_static(_title_lbl, _in_hub ? i18n::tr(i18n::StrId::APP_RANDOM_LAB) : tool.title);
+    lv_label_set_text_static(lv_obj_get_child(_back_btn, 0), _in_hub ? tr("‹ 返回", "‹ Back") : tr("‹ 列表", "‹ Tools"));
+    lv_label_set_text_static(_title_lbl, _in_hub ? i18n::tr(i18n::StrId::APP_RANDOM_LAB) : tr(tool.title));
 }
 
 void RandomLabApp::showHub()
@@ -261,12 +263,12 @@ void RandomLabApp::buildHub(lv_obj_t *parent)
             lv_obj_set_pos(icon, 17, 11);
         }
 
-        auto *title = makeLabel(card, tool.title, hero ? theme::fontLg() : theme::fontMd());
-        auto *subtitle = makeLabel(card, tool.subtitle, theme::fontSm(), theme::kTextSecondary);
+        auto *title = makeLabel(card, tr(tool.title), hero ? theme::fontLg() : theme::fontMd());
+        auto *subtitle = makeLabel(card, tr(tool.subtitle), theme::fontSm(), theme::kTextSecondary);
         if (hero) {
             lv_obj_set_pos(title, 96, 22);
             lv_obj_set_pos(subtitle, 96, 60);
-            lv_label_set_text_fmt(subtitle, "%s · 当前：%s", tool.subtitle, kFoodCatNames[static_cast<int>(_food_cat)]);
+            lv_label_set_text_fmt(subtitle, tr("%s · 当前：%s", "%s · %s"), tr(tool.subtitle), tr(kFoodCatNames[static_cast<int>(_food_cat)]));
         } else {
             lv_obj_set_pos(title, 17, 61);
             lv_obj_set_pos(subtitle, 17, 88);
@@ -284,24 +286,24 @@ void RandomLabApp::buildTabEat(lv_obj_t *parent)
     lv_obj_set_pos(badge, 17, 16);
     _eat_cat_badge_lbl = lv_obj_get_child(badge, 0);
 
-    _eat_result_lbl = makeLabel(card, "饿了就抽一个", theme::fontXl());
+    _eat_result_lbl = makeLabel(card, tr("饿了就抽一个", "What's for lunch?"), theme::fontXl());
     lv_obj_set_width(_eat_result_lbl, 396);
     lv_obj_set_style_text_align(_eat_result_lbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(_eat_result_lbl, LV_ALIGN_CENTER, 0, -27);
 
-    _eat_tag_lbl = makeLabel(card, "点击或摇一摇抽取", theme::fontMd(), theme::kAccentAmberFg);
+    _eat_tag_lbl = makeLabel(card, tr("点击或摇一摇抽取", "Tap or shake to pick"), theme::fontMd(), theme::kAccentAmberFg);
     lv_obj_align(_eat_tag_lbl, LV_ALIGN_BOTTOM_MID, 0, -61);
 
     _eat_cat_btn_lbl = makeSelector(parent, "", 172, theme::kAccentOrange, theme::kAccentOrangeFg, onEatCatClicked, this);
     updateEatCategory();
-    makeAction(parent, "帮我决定", 260, theme::kAccentViolet, onActionBtnClicked, this);
+    makeAction(parent, tr("帮我决定", "Pick for me"), 260, theme::kAccentViolet, onActionBtnClicked, this);
 }
 
 void RandomLabApp::updateEatCategory()
 {
-    const char *category = kFoodCatNames[static_cast<int>(_food_cat)];
-    lv_label_set_text_fmt(_eat_cat_badge_lbl, "分类：%s", category);
-    lv_label_set_text_fmt(_eat_cat_btn_lbl, "%s · 切换", category);
+    const char *category = tr(kFoodCatNames[static_cast<int>(_food_cat)]);
+    lv_label_set_text_fmt(_eat_cat_badge_lbl, tr("分类：%s", "Type: %s"), category);
+    lv_label_set_text_fmt(_eat_cat_btn_lbl, tr("%s · 切换", "%s ›"), category);
 }
 
 void RandomLabApp::buildTabAnswers(lv_obj_t *parent)
@@ -310,17 +312,17 @@ void RandomLabApp::buildTabAnswers(lv_obj_t *parent)
     lv_obj_set_style_border_color(card, theme::color(0xDDD4FF), 0);
     lv_obj_add_event_cb(card, onActionBtnClicked, LV_EVENT_CLICKED, this);
 
-    auto *hint = makeLabel(card, "心中默念问题，轻点或摇一摇", theme::fontSm(), theme::kAccentAmberFg);
+    auto *hint = makeLabel(card, tr("心中默念问题，轻点或摇一摇", "Think of a question, then tap or shake"), theme::fontSm(), theme::kAccentAmberFg);
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 20);
 
-    _answer_lbl = makeLabel(card, "答案之书正在等你提问", theme::fontLg());
+    _answer_lbl = makeLabel(card, tr("答案之书正在等你提问", "What do you want to know?"), theme::fontLg());
     lv_obj_set_width(_answer_lbl, 396);
     lv_obj_set_style_text_align(_answer_lbl, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_center(_answer_lbl);
 
-    auto *footer = makeLabel(card, "轻点卡片翻页", theme::fontSm(), theme::kTextSecondary);
+    auto *footer = makeLabel(card, tr("轻点卡片翻页", "Tap the card to turn the page"), theme::fontSm(), theme::kTextSecondary);
     lv_obj_align(footer, LV_ALIGN_BOTTOM_MID, 0, -16);
-    makeAction(parent, "翻开答案之书", kCardWidth, theme::kAccentViolet, onActionBtnClicked, this);
+    makeAction(parent, tr("翻开答案之书", "Draw an answer"), kCardWidth, theme::kAccentViolet, onActionBtnClicked, this);
 }
 
 void RandomLabApp::buildTabCoin(lv_obj_t *parent)
@@ -355,14 +357,14 @@ void RandomLabApp::buildTabCoin(lv_obj_t *parent)
     }
 
     _coin_stat_lbl = makeLabel(parent, "", theme::fontMd(), theme::kTextSecondary);
-    lv_label_set_text_fmt(_coin_stat_lbl, "正面 %d 次 · 反面 %d 次", _coin_heads, _coin_tails);
+    lv_label_set_text_fmt(_coin_stat_lbl, tr("正面 %d 次 · 反面 %d 次", "Heads %d · Tails %d"), _coin_heads, _coin_tails);
     lv_obj_align(_coin_stat_lbl, LV_ALIGN_TOP_MID, 0, 240);
-    makeAction(parent, "抛硬币", kCardWidth, theme::kAccentAmber, onActionBtnClicked, this);
+    makeAction(parent, tr("抛硬币", "Flip a coin"), kCardWidth, theme::kAccentAmber, onActionBtnClicked, this);
 }
 
 void RandomLabApp::drawCoinFace(bool heads)
 {
-    lv_label_set_text_static(_coin_text, heads ? "正" : "反");
+    lv_label_set_text_static(_coin_text, heads ? tr("正", "H") : tr("反", "T"));
     lv_obj_set_style_text_color(_coin_text, theme::color(heads ? 0x663906 : 0x104E78), 0);
     lv_obj_set_style_bg_color(_coin_disc, theme::color(heads ? 0xF5C873 : 0x9BBFE4), 0);
     lv_obj_set_style_border_color(_coin_disc, theme::color(heads ? 0xDBA343 : 0x68A1D1), 0);
@@ -417,17 +419,17 @@ void RandomLabApp::buildTabDice(lv_obj_t *parent)
         renderDieFace(i, i + 1);
     }
 
-    _dice_total_lbl = makeLabel(parent, kDicePrompt, theme::fontMd(), theme::kAccentMintFg);
+    _dice_total_lbl = makeLabel(parent, tr(kDicePrompt), theme::fontMd(), theme::kAccentMintFg);
     lv_obj_align(_dice_total_lbl, LV_ALIGN_TOP_MID, 0, 232);
     _dice_count_lbl = makeSelector(parent, "", 172, theme::kAccentViolet, theme::kAccentVioletFg, onDiceCountClicked, this);
     updateDiceCount();
-    makeAction(parent, "摇骰子", 260, theme::kAccentViolet, onActionBtnClicked, this);
+    makeAction(parent, tr("摇骰子", "Roll dice"), 260, theme::kAccentViolet, onActionBtnClicked, this);
 }
 
 void RandomLabApp::updateDiceCount()
 {
-    lv_label_set_text_fmt(_dice_count_lbl, "%d 颗骰子", _dice_count);
-    lv_label_set_text_static(_dice_total_lbl, kDicePrompt);
+    lv_label_set_text_fmt(_dice_count_lbl, tr("%d 颗骰子", "Dice: %d"), _dice_count);
+    lv_label_set_text_static(_dice_total_lbl, tr(kDicePrompt));
     for (int i = 0; i < 3; ++i) {
         if (i < _dice_count) {
             lv_obj_clear_flag(_die_cards[i], LV_OBJ_FLAG_HIDDEN);
@@ -459,7 +461,7 @@ void RandomLabApp::buildTabNumber(lv_obj_t *parent)
         _num_focus_cards[i] = focus;
 
         auto *caption = lv_label_create(focus);
-        lv_label_set_text_static(caption, i == 0 ? "最小值" : "最大值");
+        lv_label_set_text_static(caption, i == 0 ? tr("最小值", "Minimum") : tr("最大值", "Maximum"));
         lv_obj_set_style_text_font(caption, theme::fontMd(), 0);
         lv_obj_align(caption, LV_ALIGN_LEFT_MID, 17, 0);
 
@@ -482,7 +484,7 @@ void RandomLabApp::buildTabNumber(lv_obj_t *parent)
 
     makeSelector(parent, kNumberPresets[_num_preset_idx].label, 160, theme::kAccentCyan, theme::kAccentCyanFg,
                  onNumPresetClicked, this);
-    makeAction(parent, "生成随机数", 272, theme::kAccentViolet, onActionBtnClicked, this);
+    makeAction(parent, tr("生成随机数", "Generate"), 272, theme::kAccentViolet, onActionBtnClicked, this);
     updateNumberLabels();
 }
 
@@ -518,9 +520,9 @@ void RandomLabApp::updateNumberLabels()
     lv_obj_set_style_text_color(_num_val_lbl, theme::color(invalid ? theme::kAccentCoralFg : theme::kAccentCyanFg), 0);
     lv_obj_set_style_text_color(_num_err_lbl, theme::color(invalid ? theme::kAccentCoralFg : theme::kTextSecondary), 0);
     if (invalid) {
-        lv_label_set_text_static(_num_err_lbl, "最小值不能大于最大值");
+        lv_label_set_text_static(_num_err_lbl, tr("最小值不能大于最大值", "Minimum must be at most the maximum"));
     } else {
-        lv_label_set_text_fmt(_num_err_lbl, "范围 [%ld, %ld] · 点此抽取",
+        lv_label_set_text_fmt(_num_err_lbl, tr("范围 [%ld, %ld] · 点此抽取", "Range [%ld, %ld] · Tap to draw"),
                               static_cast<long>(_num_min), static_cast<long>(_num_max));
     }
 }
@@ -572,7 +574,7 @@ void RandomLabApp::startAnswerReveal()
     _anim_step = 0;
     if (_answer_lbl) {
         lv_obj_set_style_text_opa(_answer_lbl, LV_OPA_30, 0);
-        lv_label_set_text(_answer_lbl, "正在感应答案...");
+        lv_label_set_text(_answer_lbl, tr("正在感应答案...", "Looking for an answer..."));
     }
     _anim_timer = lv_timer_create(onAnimTimer, 70, this);
 }
@@ -619,8 +621,8 @@ void RandomLabApp::finishCoinFlip()
     if (!_coin_image) {
         drawCoinFace(_coin_result_heads);
     }
-    lv_label_set_text_fmt(_coin_stat_lbl, "结果：%s · 正 %d / 反 %d",
-                          _coin_result_heads ? "正面" : "反面", _coin_heads, _coin_tails);
+    lv_label_set_text_fmt(_coin_stat_lbl, tr("结果：%s · 正 %d / 反 %d", "%s · H %d / T %d"),
+                          _coin_result_heads ? tr("正面", "Heads") : tr("反面", "Tails"), _coin_heads, _coin_tails);
     stopAnimTimer();
 }
 
@@ -631,7 +633,7 @@ void RandomLabApp::startDiceRoll()
     _anim_step = 0;
     _pending_dice = _rng.rollDice(_dice_count);
     if (_dice_total_lbl) {
-        lv_label_set_text(_dice_total_lbl, "骰子滚动中...");
+        lv_label_set_text(_dice_total_lbl, tr("骰子滚动中...", "Rolling..."));
     }
     _anim_timer = lv_timer_create(onAnimTimer, 60, this);
 }
@@ -695,13 +697,13 @@ void RandomLabApp::onAnimTimer(lv_timer_t *t)
                 if (self->_dice_total_lbl) {
                     char buf[64];
                     if (self->_pending_dice.count == 1) {
-                        std::snprintf(buf, sizeof(buf), "点数：%d", self->_pending_dice.total);
+                        std::snprintf(buf, sizeof(buf), tr("点数：%d", "Total: %d"), self->_pending_dice.total);
                     } else if (self->_pending_dice.count == 2) {
-                        std::snprintf(buf, sizeof(buf), "%d + %d = 总点数 %d",
+                        std::snprintf(buf, sizeof(buf), tr("%d + %d = 总点数 %d", "%d + %d = %d"),
                                       self->_pending_dice.values[0], self->_pending_dice.values[1],
                                       self->_pending_dice.total);
                     } else {
-                        std::snprintf(buf, sizeof(buf), "%d + %d + %d = 总点数 %d",
+                        std::snprintf(buf, sizeof(buf), tr("%d + %d + %d = 总点数 %d", "%d + %d + %d = %d"),
                                       self->_pending_dice.values[0], self->_pending_dice.values[1],
                                       self->_pending_dice.values[2], self->_pending_dice.total);
                     }
@@ -747,8 +749,8 @@ void RandomLabApp::onEatCatClicked(lv_event_t *e)
     self->_food_cat = static_cast<FoodCategory>(next);
     self->_last_food_idx = -1;
     self->updateEatCategory();
-    lv_label_set_text_static(self->_eat_result_lbl, "饿了就抽一个");
-    lv_label_set_text_static(self->_eat_tag_lbl, "点击或摇一摇抽取");
+    lv_label_set_text_static(self->_eat_result_lbl, tr("饿了就抽一个", "What's for lunch?"));
+    lv_label_set_text_static(self->_eat_tag_lbl, tr("点击或摇一摇抽取", "Tap or shake to pick"));
 }
 
 void RandomLabApp::onActionBtnClicked(lv_event_t *e)

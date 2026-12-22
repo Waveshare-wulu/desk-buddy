@@ -9,6 +9,7 @@
 #include "esp_lv_adapter.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 
 #include "apps/daily_fortune/daily_fortune_app.hpp"
@@ -36,7 +37,6 @@
 #include "esp_heap_caps.h"
 #include "esp_system.h"
 #include "esp_timer.h"
-#include "freertos/semphr.h"
 #endif
 
 using namespace desk_buddy;
@@ -93,6 +93,27 @@ bool applyAppCommand(core::System &system, const SystemCommand &command)
     return result.has_value();
 }
 
+template <typename Action>
+void runOnLvgl(Action action)
+{
+    StaticSemaphore_t semaphore_storage{};
+    struct Request {
+        Action action;
+        SemaphoreHandle_t done;
+    } request{action, xSemaphoreCreateBinaryStatic(&semaphore_storage)};
+
+    ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
+    const auto scheduled = lv_async_call([](void *argument) {
+        auto &pending = *static_cast<Request *>(argument);
+        pending.action();
+        xSemaphoreGive(pending.done);
+    }, &request);
+    esp_lv_adapter_unlock();
+    ESP_ERROR_CHECK(scheduled == LV_RESULT_OK ? ESP_OK : ESP_ERR_NO_MEM);
+    xSemaphoreTake(request.done, portMAX_DELAY);
+    vSemaphoreDelete(request.done);
+}
+
 void clearShutdownState(SystemUi &ui)
 {
     ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
@@ -106,19 +127,21 @@ void clearShutdownState(SystemUi &ui)
 void runPowerCommand(core::System &system, SystemUi &ui, SystemAction action)
 {
     auto &power = PowerService::instance();
-    ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
-    if (action == SystemAction::SHUTDOWN && !power.getBatteryStatus().pmu_present) {
-        ui.shutting_down = false;
-        esp_lv_adapter_unlock();
+    const bool reboot = action == SystemAction::REBOOT;
+    bool ready = false;
+    runOnLvgl([&]() {
+        ready = reboot || power.getBatteryStatus().pmu_present;
+        ui.shutting_down = ready;
+        if (ready) {
+            power.wakeUp();
+            ui.power_overlay.showShutdown(reboot);
+            lv_refr_now(nullptr);
+        }
+    });
+    if (!ready) {
         ESP_LOGE(TAG, "Cannot shut down without AXP2101");
         return;
     }
-
-    ui.shutting_down = true;
-    power.wakeUp();
-    ui.power_overlay.showShutdown(action == SystemAction::REBOOT);
-    lv_refr_now(nullptr);
-    esp_lv_adapter_unlock();
     vTaskDelay(pdMS_TO_TICKS(350));
 
     WifiTimeService::instance().prepareForShutdown();
@@ -142,7 +165,7 @@ void runPowerCommand(core::System &system, SystemUi &ui, SystemAction action)
         if (panel_result != ESP_OK) {
             ESP_LOGW(TAG, "Could not turn off AMOLED: %s", esp_err_to_name(panel_result));
         }
-        if (action == SystemAction::REBOOT) {
+        if (reboot) {
             power.reboot();
         }
         if (power.powerOff()) {
@@ -239,8 +262,67 @@ void toggleMute(SystemUi &ui, const auto &apps)
     esp_lv_adapter_unlock();
 }
 
+void presentFirstScreen(lv_display_t *display)
+{
+    lv_obj_invalidate(lv_display_get_screen_active(display));
+    lv_refr_now(display);
+    PowerService::instance().wakeUp();
+    ESP_ERROR_CHECK(setDisplayPower(true));
+}
+
 #ifdef DESK_BUDDY_DEVICE_SMOKE
 #include "../tests/device_ui_smoke.inc"
+#else
+void chooseStartupLanguage(PowerOverlay &overlay, lv_display_t *display)
+{
+    StaticQueue_t queue_storage;
+    uint8_t buffer[sizeof(i18n::Lang)];
+    const auto selections = xQueueCreateStatic(1, sizeof(i18n::Lang), buffer, &queue_storage);
+    lv_timer_t *power_timer = nullptr;
+    runOnLvgl([&]() {
+        overlay.showLanguagePicker([selections](i18n::Lang language) {
+            xQueueSend(selections, &language, 0);
+        });
+        power_timer = lv_timer_create([](lv_timer_t *) {
+            auto &power = PowerService::instance();
+            power.tickLvgl();
+            if (power.pollPowerKey() != ButtonPress::NONE) {
+                power.wakeUp();
+            }
+        }, 500, nullptr);
+        presentFirstScreen(display);
+    });
+    ESP_LOGI(TAG, "Language picker ready");
+
+    auto &storage = StorageService::instance();
+    i18n::Lang language;
+    bool retrying = false;
+    for (;;) {
+        if (xQueueReceive(selections, &language, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        auto settings = storage.getSettings();
+        settings.language = static_cast<uint8_t>(language);
+        if (storage.updateSettings(settings) && storage.saveOnboardingStep(OnboardingStep::BUTTON_GUIDE)) {
+            break;
+        }
+        if (retrying) {
+            ESP_LOGW(TAG, "Continuing onboarding without saved progress");
+            break;
+        }
+        retrying = true;
+        runOnLvgl([&overlay]() { overlay.showLanguageSaveError(); });
+    }
+    runOnLvgl([&]() {
+        if (power_timer) {
+            lv_timer_delete(power_timer);
+        }
+        i18n::setLanguage(language);
+        PowerService::instance().wakeUp();
+        overlay.showOnboarding();
+    });
+    vQueueDelete(selections);
+}
 #endif
 
 void onSystemTick(lv_timer_t *timer)
@@ -277,7 +359,7 @@ extern "C" void app_main(void)
 
     StorageService::instance().init();
     const auto &settings = StorageService::instance().getSettings();
-    i18n::setLanguage(settings.language == 1 ? i18n::Lang::EN_US : i18n::Lang::ZH_CN);
+    i18n::setLanguage(i18n::languageFromSetting(settings.language));
 
     lv_indev_t *touch_input = nullptr;
     auto *display = startDisplay(touch_input);
@@ -286,7 +368,8 @@ extern "C" void app_main(void)
         return;
     }
     auto *bus = bsp_i2c_get_handle();
-    ClockService::instance().init(bus);
+    const int offset = StorageService::instance().loadUtcOffsetMinutes(ClockService::kDefaultUtcOffset);
+    ClockService::instance().init(bus, offset);
     WifiTimeService::instance().init();
     ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
     auto &power = PowerService::instance();
@@ -326,9 +409,26 @@ extern "C" void app_main(void)
 
     SystemUi ui;
     std::array<core::AppId, 7> ids{};
+    const auto request_power = [&ui, queue](bool reboot) {
+        if (ui.shutting_down || !queueSystemCommand(queue, {reboot ? SystemAction::REBOOT : SystemAction::SHUTDOWN})) {
+            return false;
+        }
+        ui.shutting_down = true;
+        return true;
+    };
     const auto open_time_calibration = [queue](core::AppId source_id) {
         queueSystemCommand(queue, {SystemAction::OPEN_TIME_CALIBRATION, source_id});
     };
+    ui.power_overlay.bind(request_power, [queue]() { queueSystemCommand(queue, {SystemAction::MARK_BUTTON_GUIDE_SEEN}); });
+#ifdef DESK_BUDDY_DEVICE_SMOKE
+    constexpr auto onboarding = OnboardingStep::COMPLETE;
+#else
+    const auto onboarding = StorageService::instance().onboardingStep();
+    if (onboarding == OnboardingStep::LANGUAGE) {
+        chooseStartupLanguage(ui.power_overlay, display);
+    }
+#endif
+
     const std::array<std::shared_ptr<DeskBuddyApp>, ids.size()> apps = {
         std::make_shared<RandomLabApp>(),
         std::make_shared<WoodenFishApp>(),
@@ -343,11 +443,12 @@ extern "C" void app_main(void)
             open_time_calibration(ids[kTimeTools]);
         }),
         std::make_shared<SettingsApp>([&ui]() {
+            ui.desktop.refreshStatus(ClockService::instance().getNow(), PowerService::instance().getBatteryStatus());
             ui.desktop.homeHeader().refreshDailyContent();
             ui.desktop.homeHeader().refreshClockAndStats();
         }, [&ui]() {
             ui.power_overlay.showMenu(PowerService::instance().getBatteryStatus());
-        }),
+        }, [request_power]() { return request_power(true); }),
     };
     for (size_t index = 0; index < apps.size(); ++index) {
         const auto installed = system.install_app(apps[index]);
@@ -361,11 +462,6 @@ extern "C" void app_main(void)
 
     const auto launch = [queue](core::AppId id) { queueSystemCommand(queue, {SystemAction::START_APP, id}); };
     ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
-    ui.power_overlay.bind([&ui, queue](bool reboot) {
-        if (!ui.shutting_down && queueSystemCommand(queue, {reboot ? SystemAction::REBOOT : SystemAction::SHUTDOWN})) {
-            ui.shutting_down = true;
-        }
-    }, [queue]() { queueSystemCommand(queue, {SystemAction::MARK_BUTTON_GUIDE_SEEN}); });
     ui.desktop.create(lv_display_get_screen_active(display), touch_input, launch);
     for (size_t index = 0; index < apps.size(); ++index) {
         const auto id = ids[index];
@@ -393,17 +489,15 @@ extern "C" void app_main(void)
         })) {
         ESP_LOGE(TAG, "Unable to start the physical button service");
     }
-#ifndef DESK_BUDDY_DEVICE_SMOKE
-    if (!StorageService::instance().isButtonGuideSeen()) {
+    if (onboarding == OnboardingStep::BUTTON_GUIDE) {
         ui.power_overlay.showOnboarding();
     }
-#endif
-    lv_obj_invalidate(lv_display_get_screen_active(display));
-    lv_refr_now(display);
-    power.setBrightness(settings.brightness);
-    ESP_ERROR_CHECK(setDisplayPower(true));
     esp_lv_adapter_unlock();
-    ESP_LOGI(TAG, "Warm Cream desktop ready with %zu native apps", apps.size());
+    if (onboarding != OnboardingStep::LANGUAGE) {
+        runOnLvgl([display]() { presentFirstScreen(display); });
+    }
+    ESP_LOGI(TAG, "Warm Cream desktop ready with %zu native apps, language=%s", apps.size(),
+             i18n::getLanguage() == i18n::Lang::EN_US ? "en-US" : "zh-CN");
 
 #ifdef DESK_BUDDY_DEVICE_SMOKE
     runDeviceSmoke(system, ui.desktop, display, touch_input, queue, ids);
@@ -475,34 +569,34 @@ extern "C" void app_main(void)
                 runPowerCommand(system, ui, command.action);
                 break;
             case SystemAction::TOGGLE_SCREEN:
-                ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
-                if (!ui.shutting_down) {
-                    PowerService::instance().toggleScreen();
-                }
-                esp_lv_adapter_unlock();
+                runOnLvgl([&ui]() {
+                    if (!ui.shutting_down) {
+                        PowerService::instance().toggleScreen();
+                    }
+                });
                 break;
-            case SystemAction::OPEN_POWER_MENU: {
-                ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
-                if (!ui.shutting_down) {
-                    auto &power = PowerService::instance();
-                    power.wakeUp();
-                    ui.power_overlay.showMenu(power.getBatteryStatus());
-                }
-                esp_lv_adapter_unlock();
+            case SystemAction::OPEN_POWER_MENU:
+                runOnLvgl([&ui, &power]() {
+                    if (!ui.shutting_down) {
+                        power.wakeUp();
+                        ui.power_overlay.showMenu(power.getBatteryStatus());
+                    }
+                });
                 break;
-            }
             case SystemAction::TOGGLE_MUTE:
                 toggleMute(ui, apps);
                 break;
-            case SystemAction::MARK_BUTTON_GUIDE_SEEN:
-                if (StorageService::instance().markButtonGuideSeen()) {
-                    ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
-                    ui.power_overlay.close();
-                    esp_lv_adapter_unlock();
-                } else {
-                    ESP_LOGE(TAG, "Could not save button guide acknowledgment");
+            case SystemAction::MARK_BUTTON_GUIDE_SEEN: {
+                auto &storage = StorageService::instance();
+                if (i18n::languageFromSetting(storage.getSettings().language) != i18n::getLanguage() ||
+                    !storage.saveOnboardingStep(OnboardingStep::COMPLETE)) {
+                    ESP_LOGW(TAG, "Onboarding will resume on next boot");
                 }
+                ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
+                ui.power_overlay.close();
+                esp_lv_adapter_unlock();
                 break;
+            }
         }
     }
 }

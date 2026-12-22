@@ -12,7 +12,8 @@ class SettingsApp : public DeskBuddyApp {
 public:
     using TimeChangedCb = std::function<void()>;
 
-    explicit SettingsApp(TimeChangedCb on_time_changed = nullptr, std::function<void()> open_power = {});
+    explicit SettingsApp(TimeChangedCb on_time_changed = nullptr, std::function<void()> open_power = {},
+                         std::function<bool()> restart = {});
     void setLaunchDirectTime(bool direct);
     bool handleButtonGuide(ButtonEvent event);
     ~SettingsApp() override = default;
@@ -33,7 +34,7 @@ private:
         ABOUT = 3,
     };
 
-    enum class TimeSubView : uint8_t { MAIN, QR_PORTAL, AP_LIST, KEYBOARD, MANUAL_RTC };
+    enum class TimeSubView : uint8_t { MAIN, QR_PORTAL, AP_LIST, KEYBOARD, MANUAL_RTC, TIME_ZONE };
 
     void buildUi();
     void showHub();
@@ -47,6 +48,8 @@ private:
     void buildTabSound(lv_obj_t *parent);
     lv_obj_t *buildToggle(lv_obj_t *row, int width, int height, bool checked, lv_event_cb_t callback);
     void buildTabTime(lv_obj_t *parent);
+    void buildTimeZone(lv_obj_t *parent);
+    void refreshTimeZone();
     void buildManualRtc(lv_obj_t *parent);
     void beginRtcEdit();
     void refreshRtcEditor();
@@ -72,6 +75,8 @@ private:
     static void onSoundSwitched(lv_event_t *e);
     static void onVolumeChanged(lv_event_t *e);
     static void onShakeSelected(lv_event_t *e);
+    static void onOffsetStep(lv_event_t *e);
+    static void onOffsetSave(lv_event_t *e);
     static void onRtcFocus(lv_event_t *e);
     static void onRtcStep(lv_event_t *e);
     static void onRtcApply(lv_event_t *e);
@@ -83,16 +88,24 @@ private:
     static void onSelectNetwork(lv_event_t *e);
     static void onPasswordKey(lv_event_t *e);
     static void onTogglePassword(lv_event_t *e);
+    static void onLanguageSelected(lv_event_t *e);
     static void onFactoryReset(lv_event_t *e);
 
     TimeChangedCb _on_time_changed;
     std::function<void()> _open_power;
+    std::function<bool()> _restart;
     ButtonGuide _button_guide;
     std::atomic<bool> _launch_direct_time{false};
     bool _direct_time_mode = false;
     bool _in_hub = true;
     bool _in_button_guide = false;
     Tab _active_tab = Tab::DISPLAY;
+
+    int _draft_offset = 0;
+    lv_obj_t *_zone_value = nullptr;
+    lv_obj_t *_zone_preview = nullptr;
+    lv_obj_t *_zone_hint = nullptr;
+    lv_obj_t *_zone_summary = nullptr;
 
     int _draft_year = 2026;
     int _draft_month = 11;
@@ -111,6 +124,7 @@ private:
     lv_obj_t *_content_box = nullptr;
     lv_obj_t *_hub_values[4] = {};
     lv_obj_t *_hub_details[4] = {};
+    lv_obj_t *_language_hint = nullptr;
     lv_timer_t *_hub_timer = nullptr;
 
     lv_obj_t *_bright_val_lbl = nullptr;

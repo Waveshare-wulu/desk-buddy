@@ -1,4 +1,5 @@
 #include "ui/home/db_power_overlay.hpp"
+#include "ui/i18n/db_i18n.hpp"
 
 #include <cstdio>
 #include <utility>
@@ -9,13 +10,15 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
 using namespace theme;
 
 constexpr std::array kTopButtonOrder{ButtonId::BOOT, ButtonId::PWR, ButtonId::KEY};
 constexpr std::array kTopButtonCenterX{117, 240, 363};
-constexpr const char *kPositions[] = {"顶部左键", "顶部中键", "顶部右键"};
-constexpr const char *kCompactPositions[] = {"左键", "中键", "右键"};
+constexpr i18n::Text kPositions[] = {{"顶部左键", "Top left"}, {"顶部中键", "Top middle"}, {"顶部右键", "Top right"}};
+constexpr i18n::Text kCompactPositions[] = {{"左键", "Left"}, {"中键", "Middle"}, {"右键", "Right"}};
 constexpr int kGuideHighlightMs = 1400;
 constexpr int kConfirmationMs = 3000;
 constexpr int kToastMs = 1500;
@@ -29,20 +32,20 @@ struct ButtonStyle {
     uint32_t accent;
     uint32_t soft;
     uint32_t fg;
-    const char *title;
-    const char *short_clause;
-    const char *long_clause;
-    const char *short_hint;
-    const char *long_hint;
+    i18n::Text title;
+    i18n::Text short_clause;
+    i18n::Text long_clause;
+    i18n::Text short_hint;
+    i18n::Text long_hint;
 };
 
 constexpr ButtonStyle kButtonStyles[] = {
-    {&db_icon_pwr_off, kAccentCoral, kAccentCoralSoft, kAccentCoralFg, "电源与熄屏",
-     " 亮屏或熄屏 · ", " 电源菜单", "亮 / 熄屏", "长按 电源菜单"},
-    {&db_icon_key_back, kAccentCyan, kAccentCyanSoft, kAccentCyanFg, "返回与静音",
-     " 返回与切页 · ", " 切换静音", "返回桌面", "长按 一键静音"},
-    {&db_icon_key_spark, kAccentAmber, kAccentAmberSoft, kAccentAmberFg, "摸鱼快捷键",
-     " 敲木鱼 / 抽签 · ", " 打开设置", "敲木鱼 / 抽签", "长按 系统设置"},
+    {&db_icon_pwr_off, kAccentCoral, kAccentCoralSoft, kAccentCoralFg, {"电源与熄屏", "Power & screen"},
+     {" 亮屏或熄屏 · ", " Screen on/off · "}, {" 电源菜单", " Power menu"}, {"亮 / 熄屏", "Screen on/off"}, {"长按 电源菜单", "Hold: Power"}},
+    {&db_icon_key_back, kAccentCyan, kAccentCyanSoft, kAccentCyanFg, {"返回与静音", "Back & mute"},
+     {" 返回与切页 · ", " Back or switch · "}, {" 切换静音", " Toggle mute"}, {"返回桌面", "Go back"}, {"长按 一键静音", "Hold: Mute"}},
+    {&db_icon_key_spark, kAccentAmber, kAccentAmberSoft, kAccentAmberFg, {"摸鱼快捷键", "Shortcut"},
+     {" 敲木鱼 / 抽签 · ", " Fish or draw · "}, {" 打开设置", " Open settings"}, {"敲木鱼 / 抽签", "Fish / Draw"}, {"长按 系统设置", "Hold: Settings"}},
 };
 
 const ButtonStyle &buttonStyle(unsigned position)
@@ -54,10 +57,10 @@ const char *powerPosition()
 {
     for (unsigned i = 0; i < kTopButtonOrder.size(); ++i) {
         if (kTopButtonOrder[i] == ButtonId::PWR) {
-            return kPositions[i];
+            return tr(kPositions[i]);
         }
     }
-    return "电源键";
+    return tr("电源键", "Power button");
 }
 
 lv_obj_t *makeLabel(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t fg = kTextPrimary)
@@ -142,7 +145,7 @@ void ButtonGuide::build(lv_obj_t *parent, bool onboarding)
         card.body = createCard(parent, onboarding ? 140 : kContentWidth, onboarding ? 224 : 112);
         lv_obj_clear_flag(card.body, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_pad_all(card.body, 0, 0);
-        card.badge = createBadge(card.body, onboarding ? kCompactPositions[i] : kPositions[i],
+        card.badge = createBadge(card.body, onboarding ? tr(kCompactPositions[i]) : tr(kPositions[i]),
                                  onboarding ? kBgCanvas : data.soft, data.fg);
         lv_obj_clear_flag(card.badge, LV_OBJ_FLAG_CLICKABLE);
         auto *icon = makeIcon(card.body, data.icon);
@@ -150,8 +153,8 @@ void ButtonGuide::build(lv_obj_t *parent, bool onboarding)
             lv_obj_set_pos(card.body, kPadScreen + 152 * i, 124);
             lv_obj_align(card.badge, LV_ALIGN_TOP_MID, 0, 16);
             lv_obj_align(icon, LV_ALIGN_TOP_MID, 0, 72);
-            lv_obj_align(makeLabel(card.body, data.short_hint, fontSm()), LV_ALIGN_TOP_MID, 0, 150);
-            lv_obj_align(makeLabel(card.body, data.long_hint, fontSm(), kTextSecondary),
+            lv_obj_align(makeLabel(card.body, tr(data.short_hint), fontSm()), LV_ALIGN_TOP_MID, 0, 150);
+            lv_obj_align(makeLabel(card.body, tr(data.long_hint), fontSm(), kTextSecondary),
                          LV_ALIGN_TOP_MID, 0, 178);
 
             card.marker = lv_obj_create(parent);
@@ -165,16 +168,16 @@ void ButtonGuide::build(lv_obj_t *parent, bool onboarding)
         } else {
             lv_obj_set_pos(card.body, kPadScreen, 4 + 123 * i);
             lv_obj_align(icon, LV_ALIGN_LEFT_MID, 16, 0);
-            lv_obj_align(makeLabel(card.body, data.title, fontMd()), LV_ALIGN_TOP_LEFT, 84, 23);
+            lv_obj_align(makeLabel(card.body, tr(data.title), fontMd()), LV_ALIGN_TOP_LEFT, 84, 23);
             lv_obj_align(card.badge, LV_ALIGN_TOP_RIGHT, -16, 19);
 
             auto *description = lv_spangroup_create(card.body);
             lv_obj_set_size(description, 342, LV_SIZE_CONTENT);
             lv_obj_align(description, LV_ALIGN_TOP_LEFT, 84, 64);
-            addGuideSpan(description, "短按", kTextPrimary);
-            addGuideSpan(description, data.short_clause, kTextSecondary);
-            addGuideSpan(description, "长按", kTextPrimary);
-            addGuideSpan(description, data.long_clause, kTextSecondary);
+            addGuideSpan(description, tr("短按", "Press"), kTextPrimary);
+            addGuideSpan(description, tr(data.short_clause), kTextSecondary);
+            addGuideSpan(description, tr("长按", "Hold"), kTextPrimary);
+            addGuideSpan(description, tr(data.long_clause), kTextSecondary);
         }
     }
 }
@@ -188,10 +191,10 @@ void ButtonGuide::style(Card &card, ButtonPress press)
     lv_obj_set_style_border_color(card.body, color(pressed ? data.accent : kBorderSubtle), 0);
 
     auto *label = lv_obj_get_child(card.badge, 0);
-    const char *text = card.onboarding ? kCompactPositions[card.position] : kPositions[card.position];
+    const char *text = card.onboarding ? tr(kCompactPositions[card.position]) : tr(kPositions[card.position]);
     if (pressed) {
-        text = card.onboarding ? (press == ButtonPress::SHORT ? "短按" : "长按")
-                               : (press == ButtonPress::SHORT ? "已按 · 短按" : "已按 · 长按");
+        text = card.onboarding ? (press == ButtonPress::SHORT ? tr("短按", "Press") : tr("长按", "Hold"))
+                               : (press == ButtonPress::SHORT ? tr("已按 · 短按", "Pressed") : tr("已按 · 长按", "Held"));
     }
     lv_label_set_text_static(label, text);
     lv_obj_set_style_bg_color(card.badge, color(pressed ? data.accent : card.onboarding ? kBgCanvas : data.soft), 0);
@@ -260,23 +263,23 @@ void PowerOverlay::showMenu(const BatteryStatus &battery)
     lv_obj_set_style_pad_all(menu, 0, 0);
     lv_obj_add_flag(menu, LV_OBJ_FLAG_CLICKABLE);
 
-    lv_obj_align(makeLabel(menu, "电源选项", fontMd()), LV_ALIGN_TOP_LEFT, 19, 23);
+    lv_obj_align(makeLabel(menu, tr("电源选项", "Power options"), fontMd()), LV_ALIGN_TOP_LEFT, 19, 23);
     char status[40];
     if (battery.vbus_in && (!battery.charging || !battery.battery_connected)) {
-        std::snprintf(status, sizeof(status), "USB 供电");
+        std::snprintf(status, sizeof(status), "%s", tr("USB 供电", "USB power"));
     } else if (battery.vbus_in) {
-        std::snprintf(status, sizeof(status), "充电中 %d%%", battery.percent);
+        std::snprintf(status, sizeof(status), tr("充电中 %d%%", "Charging %d%%"), battery.percent);
     } else if (battery.battery_connected) {
-        std::snprintf(status, sizeof(status), "电池 %d%%", battery.percent);
+        std::snprintf(status, sizeof(status), tr("电池 %d%%", "Battery %d%%"), battery.percent);
     } else {
-        std::snprintf(status, sizeof(status), "电池 --%%");
+        std::snprintf(status, sizeof(status), "%s", tr("电池 --%", "Battery --%"));
     }
     auto *badge = createBadge(menu, status,
                               battery.vbus_in ? kAccentCyanSoft : kAccentMintSoft,
                               battery.vbus_in ? kAccentCyanFg : kAccentMintFg);
     lv_obj_align(badge, LV_ALIGN_TOP_RIGHT, -19, 19);
 
-    const auto off = makeAction(menu, "关机", "保存并断电", kAccentCoralSoft, kBorderCoral,
+    const auto off = makeAction(menu, tr("关机", "Power off"), tr("保存并断电", "Save and power off"), kAccentCoralSoft, kBorderCoral,
                                 kAccentCoralFg, &db_icon_pwr_off);
     _shutdown_button = off.button;
     _shutdown_icon = off.icon;
@@ -287,7 +290,7 @@ void PowerOverlay::showMenu(const BatteryStatus &battery)
         static_cast<PowerOverlay *>(lv_event_get_user_data(event))->onShutdownClicked();
     }, LV_EVENT_CLICKED, this);
 
-    const auto reboot = makeAction(menu, "重启", "保存并重启", kAccentAmberSoft, kBorderAmber,
+    const auto reboot = makeAction(menu, tr("重启", "Restart"), tr("保存并重启", "Save and restart"), kAccentAmberSoft, kBorderAmber,
                                    kAccentAmberFg, &db_icon_pwr_reboot);
     lv_obj_align(reboot.button, LV_ALIGN_TOP_RIGHT, -19, 65);
     lv_obj_add_event_cb(reboot.button, [](lv_event_t *event) {
@@ -295,7 +298,7 @@ void PowerOverlay::showMenu(const BatteryStatus &battery)
         self._request_power(true);
     }, LV_EVENT_CLICKED, this);
 
-    auto *cancel = createPillButton(menu, "取消", kBgCanvas, kTextSecondary, 376, 56, fontMd());
+    auto *cancel = createPillButton(menu, tr("取消", "Cancel"), kBgCanvas, kTextSecondary, 376, 56, fontMd());
     lv_obj_set_style_radius(cancel, 18, 0);
     setPillSurface(cancel, kBgCanvas, kBorderSubtle, 1);
     lv_obj_align(cancel, LV_ALIGN_TOP_MID, 0, 233);
@@ -304,7 +307,7 @@ void PowerOverlay::showMenu(const BatteryStatus &battery)
     }, LV_EVENT_CLICKED, this);
 
     auto *hint = makeLabel(menu, "", fontSm(), kTextMuted);
-    lv_label_set_text_fmt(hint, "短按%s立即熄屏", powerPosition());
+    lv_label_set_text_fmt(hint, tr("短按%s立即熄屏", "Press %s to turn off the screen"), powerPosition());
     lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 305);
 }
 
@@ -315,8 +318,8 @@ void PowerOverlay::setShutdownConfirmation(bool armed)
     lv_obj_set_style_opa(_shutdown_icon, armed ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
     lv_obj_set_style_text_color(_shutdown_title, color(armed ? kTextOnAccent : kAccentCoralFg), 0);
     lv_obj_set_style_text_color(_shutdown_subtitle, color(armed ? kTextOnAccent : kTextSecondary), 0);
-    lv_label_set_text_static(_shutdown_title, armed ? "确认关机" : "关机");
-    lv_label_set_text_static(_shutdown_subtitle, armed ? "再次点击断电" : "保存并断电");
+    lv_label_set_text_static(_shutdown_title, armed ? tr("确认关机", "Power off?") : tr("关机", "Power off"));
+    lv_label_set_text_static(_shutdown_subtitle, armed ? tr("再次点击断电", "Tap again to power off") : tr("保存并断电", "Save and power off"));
 }
 
 void PowerOverlay::onShutdownClicked()
@@ -336,15 +339,64 @@ void PowerOverlay::onShutdownClicked()
     }
 }
 
+void PowerOverlay::showLanguagePicker(std::function<void(i18n::Lang)> select_language)
+{
+    _view = View::LANGUAGE;
+    _select_language = std::move(select_language);
+    _root = makeFullLayer(kBgCanvas, LV_OPA_COVER);
+    lv_obj_align(makeIcon(_root, &db_icon_key_spark), LV_ALIGN_TOP_MID, 0, 34);
+    lv_obj_align(makeLabel(_root, "选择语言", fontLg()), LV_ALIGN_TOP_MID, 0, 96);
+    lv_obj_align(makeLabel(_root, "Choose your language", fontMd(), kTextSecondary), LV_ALIGN_TOP_MID, 0, 136);
+
+    const auto add_language = [&](i18n::Lang language, const char *name, const char *glyph,
+                                  uint32_t bg, uint32_t fg, int y) {
+        auto *button = createCard(_root, 408, 96);
+        lv_obj_align(button, LV_ALIGN_TOP_MID, 0, y);
+        lv_obj_set_style_pad_all(button, 0, 0);
+        lv_obj_set_style_bg_color(button, color(kBgCardPressed), LV_STATE_PRESSED);
+        lv_obj_add_flag(button, LV_OBJ_FLAG_CLICKABLE);
+
+        auto *badge = createBadge(button, glyph, bg, fg);
+        lv_obj_set_size(badge, 56, 56);
+        lv_obj_set_style_radius(badge, 18, 0);
+        lv_obj_clear_flag(badge, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_align(badge, LV_ALIGN_LEFT_MID, 20, 0);
+        auto *symbol = lv_obj_get_child(badge, 0);
+        lv_obj_set_style_text_font(symbol, fontLg(), 0);
+        lv_obj_center(symbol);
+        lv_obj_align(makeLabel(button, name, fontLg()), LV_ALIGN_LEFT_MID, 98, 0);
+        lv_obj_align(makeLabel(button, "›", fontXl(), kTextMuted), LV_ALIGN_RIGHT_MID, -26, 0);
+
+        lv_obj_set_user_data(button, reinterpret_cast<void *>(static_cast<uintptr_t>(language)));
+        lv_obj_add_event_cb(button, [](lv_event_t *event) {
+            auto &self = *static_cast<PowerOverlay *>(lv_event_get_user_data(event));
+            auto *row = lv_event_get_current_target_obj(event);
+            SoundService::instance().play(SoundEffect::CLICK);
+            self._select_language(static_cast<i18n::Lang>(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(row))));
+        }, LV_EVENT_CLICKED, this);
+    };
+    add_language(i18n::Lang::ZH_CN, "简体中文", "中", kAccentAmberSoft, kAccentAmberFg, 192);
+    add_language(i18n::Lang::EN_US, "English", "A", kAccentCyanSoft, kAccentCyanFg, 306);
+}
+
+void PowerOverlay::showLanguageSaveError()
+{
+    if (!_language_error) {
+        _language_error = makeLabel(_root, "保存失败，请重试 · Save failed. Try again.", fontSm(), kAccentCoralFg);
+        lv_obj_align(_language_error, LV_ALIGN_TOP_MID, 0, 420);
+    }
+}
+
 void PowerOverlay::showOnboarding()
 {
+    close();
     _view = View::ONBOARDING;
     _root = makeFullLayer(kBgCanvas, LV_OPA_COVER);
-    lv_obj_align(makeLabel(_root, "顶部实体按键", fontLg()), LV_ALIGN_TOP_MID, 0, 42);
-    lv_obj_align(makeLabel(_root, "按一下顶部按键试试", fontSm(), kTextSecondary), LV_ALIGN_TOP_MID, 0, 83);
+    lv_obj_align(makeLabel(_root, tr("顶部实体按键", "Top buttons"), fontLg()), LV_ALIGN_TOP_MID, 0, 42);
+    lv_obj_align(makeLabel(_root, tr("按一下顶部按键试试", "Try the buttons along the top"), fontSm(), kTextSecondary), LV_ALIGN_TOP_MID, 0, 83);
     _guide.build(_root, true);
 
-    auto *confirm = createPillButton(_root, "知道了，开始使用", kAccentMint, kTextOnAccent,
+    auto *confirm = createPillButton(_root, tr("知道了，开始使用", "Got it"), kAccentMint, kTextOnAccent,
                                      kContentWidth, kOnboardingConfirmHeight, fontMd());
     lv_obj_set_style_radius(confirm, 22, 0);
     lv_obj_set_ext_click_area(confirm, kOnboardingConfirmExtClickPad);
@@ -374,8 +426,8 @@ void PowerOverlay::showShutdown(bool reboot)
     _view = View::SHUTDOWN;
     _root = makeFullLayer(kBgCanvas, LV_OPA_COVER);
     lv_obj_align(makeIcon(_root, reboot ? &db_icon_pwr_reboot : &db_icon_pwr_off), LV_ALIGN_CENTER, 0, -51);
-    lv_obj_align(makeLabel(_root, reboot ? "正在重启" : "正在关机", fontLg()), LV_ALIGN_CENTER, 0, 8);
-    lv_obj_align(makeLabel(_root, "正在保存功德与设置…", fontSm(), kTextSecondary), LV_ALIGN_CENTER, 0, 51);
+    lv_obj_align(makeLabel(_root, reboot ? tr("正在重启", "Restarting") : tr("正在关机", "Powering off"), fontLg()), LV_ALIGN_CENTER, 0, 8);
+    lv_obj_align(makeLabel(_root, tr("正在保存功德与设置…", "Saving merit and settings…"), fontSm(), kTextSecondary), LV_ALIGN_CENTER, 0, 51);
 }
 
 void PowerOverlay::showMuteToast(bool sound_enabled)
@@ -395,7 +447,7 @@ void PowerOverlay::showMuteToast(bool sound_enabled)
         }, kToastMs, this);
     }
     auto *label = lv_obj_get_child(_toast, 0);
-    lv_label_set_text_static(label, sound_enabled ? "音效已开启" : "已静音");
+    lv_label_set_text_static(label, sound_enabled ? tr("音效已开启", "Sound on") : tr("已静音", "Muted"));
     lv_obj_set_style_text_color(label, color(sound_enabled ? kAccentMintFg : kAccentCoralFg), 0);
     lv_obj_set_style_bg_color(_toast, color(sound_enabled ? kAccentMintSoft : kAccentCoralSoft), 0);
     lv_obj_set_style_border_color(_toast, color(sound_enabled ? kAccentMint : kAccentCoral), 0);
@@ -422,6 +474,8 @@ void PowerOverlay::close()
         _root = nullptr;
     }
     _view = View::NONE;
+    _select_language = {};
+    _language_error = nullptr;
     _shutdown_button = _shutdown_icon = _shutdown_title = _shutdown_subtitle = nullptr;
 }
 

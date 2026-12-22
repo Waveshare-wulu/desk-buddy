@@ -3,6 +3,7 @@
 #include <array>
 #include <functional>
 
+#include "db_locale.hpp"
 #include "services/button_service.hpp"
 #include "services/power_service.hpp"
 
@@ -32,6 +33,8 @@ class PowerOverlay {
 public:
     void bind(std::function<void(bool)> request_power, std::function<void()> confirm_guide);
     void showMenu(const BatteryStatus &battery);
+    void showLanguagePicker(std::function<void(i18n::Lang)> select_language);
+    void showLanguageSaveError();
     void showOnboarding();
     void showShutdown(bool reboot);
     void showMuteToast(bool sound_enabled);
@@ -40,7 +43,7 @@ public:
     void close();
 
 private:
-    enum class View : uint8_t { NONE, MENU, ONBOARDING, SHUTDOWN };
+    enum class View : uint8_t { NONE, MENU, LANGUAGE, ONBOARDING, SHUTDOWN };
 
     void setShutdownConfirmation(bool armed);
     void onShutdownClicked();
@@ -57,6 +60,8 @@ private:
     ButtonGuide _guide;
     std::function<void(bool)> _request_power;
     std::function<void()> _confirm_guide;
+    std::function<void(i18n::Lang)> _select_language;
+    lv_obj_t *_language_error = nullptr;
 };
 
 }

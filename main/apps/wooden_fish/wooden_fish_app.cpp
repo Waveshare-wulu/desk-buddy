@@ -11,18 +11,20 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
-constexpr const char *kFlavorTexts[4] = {
-    "功德 +1",
-    "Bug -1",
-    "焦虑 -1",
-    "心态 +1",
+constexpr i18n::Text kFlavorTexts[4] = {
+    {"功德 +1", "Merit +1"},
+    {"Bug -1", "Bug -1"},
+    {"焦虑 -1", "Stress -1"},
+    {"心态 +1", "Mood +1"},
 };
-constexpr const char *kFlavorNames[4] = {
-    "模式：功德 +1",
-    "模式：Bug -1",
-    "模式：焦虑 -1",
-    "模式：心态 +1",
+constexpr i18n::Text kFlavorNames[4] = {
+    {"模式：功德 +1", "Mode: Merit +1"},
+    {"模式：Bug -1", "Mode: Bug -1"},
+    {"模式：焦虑 -1", "Mode: Stress -1"},
+    {"模式：心态 +1", "Mode: Mood +1"},
 };
 
 constexpr int kFloatRise = 20;
@@ -98,7 +100,7 @@ void WoodenFishApp::buildUi()
         theme::kAccentAmberFg,
         DeskBuddyApp::onBackBtnClicked,
         this,
-        SoundService::instance().isEnabled() ? "音效开" : "已静音",
+        SoundService::instance().isEnabled() ? tr("音效开", "Sound on") : tr("已静音", "Muted"),
         onSoundToggle
     );
     lv_obj_set_width(top.action_btn, 104);
@@ -134,8 +136,8 @@ void WoodenFishApp::buildUi()
         *out_lbl = v;
     };
 
-    makeStatCard("本次敲击", theme::kAccentAmberFg, &_session_lbl);
-    makeStatCard("累计功德", theme::kAccentMintFg, &_total_lbl);
+    makeStatCard(tr("本次敲击", "Taps this session"), theme::kAccentAmberFg, &_session_lbl);
+    makeStatCard(tr("累计功德", "Total merit"), theme::kAccentMintFg, &_total_lbl);
 
     lv_obj_t *stage = lv_obj_create(scr);
     lv_obj_remove_style_all(stage);
@@ -156,7 +158,7 @@ void WoodenFishApp::buildUi()
     _mallet_knock.attach(applyMalletAngle, this);
 
     _float_lbl = lv_label_create(stage);
-    lv_label_set_text_static(_float_lbl, kFlavorTexts[_flavor_mode]);
+    lv_label_set_text_static(_float_lbl, tr(kFlavorTexts[_flavor_mode]));
     lv_obj_set_style_text_font(_float_lbl, theme::fontLg(), 0);
     lv_obj_set_style_text_color(_float_lbl, theme::color(theme::kAccentAmberFg), 0);
     lv_obj_set_style_text_opa(_float_lbl, LV_OPA_TRANSP, 0);
@@ -174,14 +176,14 @@ void WoodenFishApp::buildUi()
     lv_obj_set_flex_align(bot, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_clear_flag(bot, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *mode_btn = theme::createPillButton(bot, kFlavorNames[_flavor_mode], theme::kAccentAmberSoft, theme::kAccentAmberFg, 276, 58, theme::fontMd());
+    lv_obj_t *mode_btn = theme::createPillButton(bot, tr(kFlavorNames[_flavor_mode]), theme::kAccentAmberSoft, theme::kAccentAmberFg, 276, 58, theme::fontMd());
     lv_obj_set_style_radius(mode_btn, 20, 0);
     lv_obj_set_style_border_width(mode_btn, 1, 0);
     lv_obj_set_style_border_color(mode_btn, theme::color(theme::kBorderAmber), 0);
     lv_obj_add_event_cb(mode_btn, onModeToggle, LV_EVENT_CLICKED, this);
     _mode_btn_lbl = lv_obj_get_child(mode_btn, 0);
 
-    lv_obj_t *rst_btn = theme::createPillButton(bot, "清空本次", theme::kBgCard, theme::kTextSecondary, 156, 58, theme::fontMd());
+    lv_obj_t *rst_btn = theme::createPillButton(bot, tr("清空本次", "Reset taps"), theme::kBgCard, theme::kTextSecondary, 156, 58, theme::fontMd());
     lv_obj_set_style_radius(rst_btn, 20, 0);
     lv_obj_set_style_border_width(rst_btn, 1, 0);
     lv_obj_set_style_border_color(rst_btn, theme::color(theme::kBorderSubtle), 0);
@@ -322,7 +324,7 @@ void WoodenFishApp::updateCounters()
 void WoodenFishApp::updateSoundLabel()
 {
     if (_sound_btn_lbl) {
-        lv_label_set_text(_sound_btn_lbl, SoundService::instance().isEnabled() ? "音效开" : "已静音");
+        lv_label_set_text(_sound_btn_lbl, SoundService::instance().isEnabled() ? tr("音效开", "Sound on") : tr("已静音", "Muted"));
     }
 }
 
@@ -354,9 +356,9 @@ void WoodenFishApp::onModeToggle(lv_event_t *e)
     if (!self) return;
     SoundService::instance().play(SoundEffect::CLICK);
     self->_flavor_mode = (self->_flavor_mode + 1) % 4;
-    lv_label_set_text_static(self->_float_lbl, kFlavorTexts[self->_flavor_mode]);
+    lv_label_set_text_static(self->_float_lbl, tr(kFlavorTexts[self->_flavor_mode]));
     if (self->_mode_btn_lbl) {
-        lv_label_set_text(self->_mode_btn_lbl, kFlavorNames[self->_flavor_mode]);
+        lv_label_set_text(self->_mode_btn_lbl, tr(kFlavorNames[self->_flavor_mode]));
     }
 }
 

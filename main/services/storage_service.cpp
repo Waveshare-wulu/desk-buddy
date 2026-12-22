@@ -52,7 +52,8 @@ struct Game2048BlobV1 {
 
 constexpr uint32_t kWifiSchemaVersion = 1;
 constexpr char kWifiKey[] = "wifi_cfg";
-constexpr char kButtonGuideKey[] = "btn_guide_seen";
+constexpr char kUtcOffsetKey[] = "utc_offset_min";
+constexpr char kOnboardingKey[] = "btn_guide_seen";
 
 struct WifiConfigBlob {
     uint32_t version;
@@ -63,6 +64,7 @@ SettingsData sanitizeSettings(SettingsData settings)
 {
     settings.brightness = std::clamp<uint8_t>(settings.brightness, 15, 100);
     settings.volume = std::min<uint8_t>(settings.volume, 100);
+    settings.language = static_cast<uint8_t>(i18n::languageFromSetting(settings.language));
     settings.work_start_hour = std::min<uint8_t>(settings.work_start_hour, 23);
     settings.work_start_min = std::min<uint8_t>(settings.work_start_min, 59);
     settings.offwork_hour = std::min<uint8_t>(settings.offwork_hour, 23);
@@ -178,25 +180,54 @@ bool StorageService::updateSettings(const SettingsData &settings)
     return err == ESP_OK;
 }
 
-bool StorageService::isButtonGuideSeen() const
+int16_t StorageService::loadUtcOffsetMinutes(int16_t fallback) const
 {
     nvs_handle_t h = 0;
     if (!_initialized || nvs_open(kNamespace, NVS_READONLY, &h) != ESP_OK) {
-        return false;
+        return fallback;
     }
-    uint8_t seen = 0;
-    const auto result = nvs_get_u8(h, kButtonGuideKey, &seen);
+    int16_t minutes = 0;
+    const auto result = nvs_get_i16(h, kUtcOffsetKey, &minutes);
     nvs_close(h);
-    return result == ESP_OK && seen == 1;
+    return result == ESP_OK ? minutes : fallback;
 }
 
-bool StorageService::markButtonGuideSeen()
+bool StorageService::saveUtcOffsetMinutes(int16_t minutes)
 {
     nvs_handle_t h = 0;
     if (!_initialized || nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) {
         return false;
     }
-    auto result = nvs_set_u8(h, kButtonGuideKey, 1);
+    auto result = nvs_set_i16(h, kUtcOffsetKey, minutes);
+    if (result == ESP_OK) {
+        result = nvs_commit(h);
+    }
+    nvs_close(h);
+    return result == ESP_OK;
+}
+
+OnboardingStep StorageService::onboardingStep() const
+{
+    nvs_handle_t h = 0;
+    if (!_initialized || nvs_open(kNamespace, NVS_READONLY, &h) != ESP_OK) {
+        return OnboardingStep::LANGUAGE;
+    }
+    uint8_t step = 0;
+    const auto result = nvs_get_u8(h, kOnboardingKey, &step);
+    nvs_close(h);
+    if (result != ESP_OK || step > static_cast<uint8_t>(OnboardingStep::BUTTON_GUIDE)) {
+        return OnboardingStep::LANGUAGE;
+    }
+    return static_cast<OnboardingStep>(step);
+}
+
+bool StorageService::saveOnboardingStep(OnboardingStep step)
+{
+    nvs_handle_t h = 0;
+    if (!_initialized || nvs_open(kNamespace, NVS_READWRITE, &h) != ESP_OK) {
+        return false;
+    }
+    auto result = nvs_set_u8(h, kOnboardingKey, static_cast<uint8_t>(step));
     if (result == ESP_OK) {
         result = nvs_commit(h);
     }

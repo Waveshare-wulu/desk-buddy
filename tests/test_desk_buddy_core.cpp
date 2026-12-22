@@ -120,6 +120,36 @@ static void testFortuneEngine()
     CHECK(unknown.quote != nullptr && unknown.yi_text != nullptr, "unknown time should still provide demo content");
 }
 
+static void testLocales()
+{
+    using i18n::Lang;
+    CHECK(i18n::languageFromSetting(0) == Lang::ZH_CN && i18n::languageFromSetting(1) == Lang::EN_US &&
+          i18n::languageFromSetting(255) == Lang::ZH_CN, "invalid or legacy language setting");
+
+    auto fixed_rng = []() { return UINT32_MAX; };
+    RandomEngine chinese(fixed_rng);
+    RandomEngine english(fixed_rng, Lang::EN_US);
+    const auto &food = english.pickFood(FoodCategory::NOODLES);
+    CHECK(food.category == FoodCategory::NOODLES && std::strcmp(food.name, chinese.pickFood(FoodCategory::NOODLES).name) != 0,
+          "food did not use English");
+    CHECK(std::strcmp(english.pickAnswer(), chinese.pickAnswer()) != 0 &&
+          std::strcmp(english.pickMotto(), chinese.pickMotto()) != 0, "random text did not use English");
+
+    const auto zh_fortune = FortuneEngine::generate(2026, 11, 20, true);
+    const auto en_fortune = FortuneEngine::generate(2026, 11, 20, true, 0, Lang::EN_US);
+    CHECK(en_fortune.slacking_stars == zh_fortune.slacking_stars &&
+          en_fortune.lucky_color.rgb_hex == zh_fortune.lucky_color.rgb_hex, "language changed the daily draw");
+    CHECK(std::strcmp(en_fortune.quote, zh_fortune.quote) != 0 &&
+          std::strcmp(en_fortune.lucky_color.name, zh_fortune.lucky_color.name) != 0,
+          "fortune did not use English");
+
+    const std::vector path{KinOp::MOTHER, KinOp::OLDER_BROTHER};
+    const auto uncle = RelativeEngine::evaluate(path, SelfGender::MALE, Lang::EN_US);
+    CHECK(uncle.primary_title == "舅舅" && uncle.note.starts_with("Also called"),
+          "English mode lost the Chinese term or its explanation");
+    CHECK(RelativeEngine::formatPath(path, Lang::EN_US) == "Me → Mom → Older brother", "family path did not use English");
+}
+
 static void testGame2048Engine()
 {
     Game2048Engine game;
@@ -454,6 +484,7 @@ static int runAllTests()
     g_tests_failed = 0;
     testRandomEngine();
     testFortuneEngine();
+    testLocales();
     testGame2048Engine();
     testRelativeEngine();
     testShakeDetector();

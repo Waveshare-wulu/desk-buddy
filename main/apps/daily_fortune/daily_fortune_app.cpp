@@ -13,6 +13,8 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 DailyFortuneApp::DailyFortuneApp(std::function<void()> on_open_time_calibration)
     : DeskBuddyApp("deskbuddy.daily_fortune", i18n::tr(i18n::StrId::APP_DAILY_FORTUNE), &db_icon_daily_fortune, 1)
     , _on_open_time_calibration(std::move(on_open_time_calibration))
@@ -43,11 +45,11 @@ void DailyFortuneApp::buildUi()
         theme::kAccentCoralFg,
         DeskBuddyApp::onBackBtnClicked,
         this,
-        "换演示签",
+        tr("换演示签", "New preview"),
         onRerollDemo
     );
     _action_btn = top.action_btn;
-    _daily_badge = theme::createBadge(top.bar, "每日一签", theme::kBgCanvas, theme::kTextMuted);
+    _daily_badge = theme::createBadge(top.bar, tr("每日一签", "Daily draw"), theme::kBgCanvas, theme::kTextMuted);
     lv_obj_clear_flag(_daily_badge, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_align(_daily_badge, LV_ALIGN_RIGHT_MID, 0, 0);
 
@@ -67,7 +69,7 @@ void DailyFortuneApp::buildUi()
     lv_obj_add_event_cb(_warn_banner, onTimeCalibrationClicked, LV_EVENT_CLICKED, this);
 
     lv_obj_t *warn_lbl = lv_label_create(_warn_banner);
-    lv_label_set_text(warn_lbl, "时间未校准 · 当前为演示签，轻点去校时 ›");
+    lv_label_set_text(warn_lbl, tr("时间未校准 · 当前为演示签，轻点去校时 ›", "Preview · Tap to set the clock ›"));
     lv_obj_set_style_text_font(warn_lbl, theme::fontSm(), 0);
     lv_obj_set_style_text_color(warn_lbl, theme::color(theme::kAccentAmberFg), 0);
     lv_obj_center(warn_lbl);
@@ -118,7 +120,7 @@ void DailyFortuneApp::buildUi()
     lv_obj_align(_color_name_lbl, LV_ALIGN_BOTTOM_MID, 0, -lv_font_get_line_height(theme::fontSm()));
 
     auto *color_caption = lv_label_create(_color_card);
-    lv_label_set_text_static(color_caption, "今日幸运色");
+    lv_label_set_text_static(color_caption, tr("今日幸运色", "Lucky color"));
     lv_obj_set_style_text_font(color_caption, theme::fontSm(), 0);
     lv_obj_set_style_text_color(color_caption, theme::color(theme::kTextMuted), 0);
     lv_obj_align(color_caption, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -152,15 +154,15 @@ void DailyFortuneApp::buildUi()
         *out_lbl = v;
     };
 
-    makeYiJiCard("宜", theme::kAccentMintFg, &_yi_lbl);
-    makeYiJiCard("忌", theme::kAccentCoralFg, &_ji_lbl);
+    makeYiJiCard(tr("宜", "Do"), theme::kAccentMintFg, &_yi_lbl);
+    makeYiJiCard(tr("忌", "Avoid"), theme::kAccentCoralFg, &_ji_lbl);
 
     auto *qcard = _quote_card = theme::createCard(scr, theme::kContentWidth, 104, 20);
     lv_obj_set_style_pad_hor(qcard, 16, 0);
     lv_obj_set_style_pad_ver(qcard, 10, 0);
 
     lv_obj_t *qt = lv_label_create(qcard);
-    lv_label_set_text(qt, "今日签文");
+    lv_label_set_text(qt, tr("今日签文", "Today's fortune"));
     lv_obj_set_style_text_font(qt, theme::fontSm(), 0);
     lv_obj_set_style_text_color(qt, theme::color(theme::kAccentCoralFg), 0);
     lv_obj_align(qt, LV_ALIGN_TOP_LEFT, 0, 0);
@@ -172,7 +174,7 @@ void DailyFortuneApp::buildUi()
     lv_obj_align(_quote_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -2);
 
     lv_obj_t *foot = lv_label_create(qcard);
-    lv_label_set_text(foot, "仅供日常摸鱼娱乐");
+    lv_label_set_text(foot, tr("仅供日常摸鱼娱乐", "Just for fun"));
     lv_obj_set_style_text_font(foot, theme::fontSm(), 0);
     lv_obj_set_style_text_color(foot, theme::color(theme::kTextMuted), 0);
     lv_obj_align(foot, LV_ALIGN_TOP_RIGHT, 0, 0);
@@ -181,7 +183,7 @@ void DailyFortuneApp::buildUi()
 void DailyFortuneApp::renderFortune()
 {
     const DateTime dt = ClockService::instance().getNow();
-    const DailyFortune f = FortuneEngine::generate(dt.year, dt.month, dt.day, dt.valid, _demo_seed);
+    const DailyFortune f = FortuneEngine::generate(dt.year, dt.month, dt.day, dt.valid, _demo_seed, i18n::getLanguage());
 
     lv_obj_set_height(_hero, f.time_valid ? 122 : 108);
     lv_obj_set_height(_color_card, f.time_valid ? 94 : 88);
@@ -197,19 +199,19 @@ void DailyFortuneApp::renderFortune()
         lv_obj_add_flag(_action_btn, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(_daily_badge, LV_OBJ_FLAG_HIDDEN);
         char dbuf[64];
-        std::snprintf(dbuf, sizeof(dbuf), "%04d年%02d月%02d日 · %s",
-                      f.year, f.month, f.day, ClockService::weekdayChinese(dt.weekday));
+        std::snprintf(dbuf, sizeof(dbuf), tr("%04d年%02d月%02d日 · %s", "%04d-%02d-%02d · %s"),
+                      f.year, f.month, f.day, ClockService::weekdayLabel(dt.weekday));
         lv_label_set_text(_date_lbl, dbuf);
     } else {
         lv_obj_clear_flag(_warn_banner, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(_action_btn, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(_daily_badge, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(_date_lbl, "日期未知 · 演示签");
+        lv_label_set_text(_date_lbl, tr("日期未知 · 演示签", "Date unset · Preview"));
     }
 
     lv_label_set_text(_level_lbl, f.level_title);
 
-    std::string stars = "摸鱼指数 ";
+    std::string stars = tr("摸鱼指数 ", "Break rating ");
     for (int i = 0; i < 5; ++i) {
         stars += (i < f.slacking_stars) ? "★" : "☆";
     }

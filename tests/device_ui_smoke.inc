@@ -7,27 +7,6 @@ void countSmokeFlush(lv_event_t *event)
     ++*static_cast<unsigned *>(lv_event_get_user_data(event));
 }
 
-template <typename Action>
-void runSmokeOnLvgl(Action action)
-{
-    StaticSemaphore_t semaphore_storage{};
-    struct Request {
-        Action action;
-        SemaphoreHandle_t done;
-    } request{action, xSemaphoreCreateBinaryStatic(&semaphore_storage)};
-
-    ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
-    const auto scheduled = lv_async_call([](void *argument) {
-        auto &pending = *static_cast<Request *>(argument);
-        pending.action();
-        xSemaphoreGive(pending.done);
-    }, &request);
-    esp_lv_adapter_unlock();
-    ESP_ERROR_CHECK(scheduled == LV_RESULT_OK ? ESP_OK : ESP_ERR_NO_MEM);
-    xSemaphoreTake(request.done, portMAX_DELAY);
-    vSemaphoreDelete(request.done);
-}
-
 bool smokeTap(lv_obj_t *object, lv_event_code_t code = LV_EVENT_CLICKED)
 {
     return object && lv_obj_send_event(object, code, nullptr) == LV_RESULT_OK;
@@ -170,34 +149,34 @@ lv_obj_t *findSmokeVisibleLabel(lv_obj_t *root, const char *text)
 
 bool smokePowerMenu(lv_obj_t *bar)
 {
-    auto *power = findSmokeVisibleLabel(bar, "电源");
+    auto *power = findSmokeVisibleLabel(bar, i18n::tr("电源", "Power"));
     if (!power || !smokeTap(lv_obj_get_parent(power))) {
         return false;
     }
     auto *top = lv_layer_top();
-    auto *cancel = findSmokeVisibleLabel(top, "取消");
-    if (!cancel || !findSmokeVisibleLabel(top, "电源选项")) {
+    auto *cancel = findSmokeVisibleLabel(top, i18n::tr("取消", "Cancel"));
+    if (!cancel || !findSmokeVisibleLabel(top, i18n::tr("电源选项", "Power options"))) {
         return false;
     }
     smokeTap(lv_obj_get_parent(cancel));
-    return !findSmokeVisibleLabel(top, "电源选项") && !findSmokeVisibleLabel(top, "取消");
+    return !findSmokeVisibleLabel(top, i18n::tr("电源选项", "Power options")) && !findSmokeVisibleLabel(top, i18n::tr("取消", "Cancel"));
 }
 
 bool smokeButtonGuide(lv_obj_t *bar, lv_obj_t *content)
 {
-    auto *keys = findSmokeVisibleLabel(bar, "按键");
-    if (!keys || !smokeTap(lv_obj_get_parent(keys)) || !findSmokeVisibleLabel(bar, "实体按键") ||
-        lv_obj_get_child_count(content) != 3 || !findSmokeVisibleLabel(bar, "‹ 关于")) {
+    auto *keys = findSmokeVisibleLabel(bar, i18n::tr("按键", "Buttons"));
+    if (!keys || !smokeTap(lv_obj_get_parent(keys)) || !findSmokeVisibleLabel(bar, i18n::tr("实体按键", "Physical buttons")) ||
+        lv_obj_get_child_count(content) != 3 || !findSmokeVisibleLabel(bar, i18n::tr("‹ 关于", "‹ About"))) {
         return false;
     }
-    const char *positions[] = {"顶部左键", "顶部中键", "顶部右键"};
+    const char *positions[] = {i18n::tr("顶部左键", "Top left"), i18n::tr("顶部中键", "Top middle"), i18n::tr("顶部右键", "Top right")};
     for (unsigned i = 0; i < 3; ++i) {
         if (!findSmokeVisibleLabel(lv_obj_get_child(content, i), positions[i])) {
             return false;
         }
     }
-    return smokeTap(lv_obj_get_child(bar, 0)) && findSmokeVisibleLabel(bar, "关于与重置") &&
-           findSmokeVisibleLabel(bar, "按键") && lv_obj_get_child_count(content) == 6;
+    return smokeTap(lv_obj_get_child(bar, 0)) && findSmokeVisibleLabel(bar, i18n::tr("关于与重置", "About & reset")) &&
+           findSmokeVisibleLabel(bar, i18n::tr("按键", "Buttons")) && lv_obj_get_child_count(content) == 6;
 }
 
 bool smokeAppAction(lv_obj_t *root, size_t slot, unsigned round)
@@ -234,13 +213,13 @@ bool smokeAppAction(lv_obj_t *root, size_t slot, unsigned round)
         auto *bar = lv_obj_get_child(root, 0);
         auto *back = lv_obj_get_child(bar, 0);
         auto *back_label = lv_obj_get_child(back, 0);
-        return back_label && std::strcmp(lv_label_get_text(back_label), "‹ 列表") == 0 &&
+        return back_label && std::strcmp(lv_label_get_text(back_label), i18n::tr("‹ 列表", "‹ Tools")) == 0 &&
                ((round != 1 && round != 4) || smokeShiftEditor(root, round == 4));
     }
     case 6: {
         auto *bar = lv_obj_get_child(root, 0);
         auto *content = lv_obj_get_child(root, 1);
-        if (!bar || !content || lv_obj_get_child_count(content) != 4) {
+        if (!bar || !content || lv_obj_get_child_count(content) != 5) {
             return false;
         }
         if (round == 1) {
@@ -260,7 +239,7 @@ bool smokeAppAction(lv_obj_t *root, size_t slot, unsigned round)
         }
         auto *back = lv_obj_get_child(bar, 0);
         auto *back_label = back ? lv_obj_get_child(back, 0) : nullptr;
-        return back_label && std::strcmp(lv_label_get_text(back_label), "‹ 设置") == 0 &&
+        return back_label && std::strcmp(lv_label_get_text(back_label), i18n::tr("‹ 设置", "‹ Settings")) == 0 &&
                (round != 3 || smokeManualRtcEditor(root));
     }
     default:
@@ -272,7 +251,7 @@ bool smokeRunCycle(core::System &system, Desktop &desktop, lv_display_t *display
                    QueueHandle_t queue, core::AppId id, size_t slot, unsigned round, unsigned &flushes)
 {
     bool tapped = false;
-    runSmokeOnLvgl([&]() {
+    runOnLvgl([&]() {
         lv_display_trigger_activity(display);
         const unsigned page = slot == 6 ? 2 : 1;
         lv_tileview_set_tile_by_index(pager, page, 0, LV_ANIM_OFF);
@@ -287,7 +266,7 @@ bool smokeRunCycle(core::System &system, Desktop &desktop, lv_display_t *display
     uint32_t merit_before = 0;
     unsigned before = 0;
     bool acted = false;
-    runSmokeOnLvgl([&]() {
+    runOnLvgl([&]() {
         root = lv_obj_get_child(layer, 0);
         merit_before = StorageService::instance().getMeritTotal();
         acted = lv_obj_get_child_count(layer) == 1 && root && smokeAppAction(root, slot, round);
@@ -300,7 +279,7 @@ bool smokeRunCycle(core::System &system, Desktop &desktop, lv_display_t *display
     if (slot == 1 && round == 1 && acted) {
         for (unsigned tap = 1; tap < 50; ++tap) {
             vTaskDelay(pdMS_TO_TICKS(24));
-            runSmokeOnLvgl([&]() { smokeAppAction(root, slot, round); });
+            runOnLvgl([&]() { smokeAppAction(root, slot, round); });
         }
     } else {
         vTaskDelay(pdMS_TO_TICKS(slot == 0 ? 1000 : 80));
@@ -310,12 +289,12 @@ bool smokeRunCycle(core::System &system, Desktop &desktop, lv_display_t *display
     bool drew = false;
     bool back = false;
     unsigned before_back = 0;
-    runSmokeOnLvgl([&]() {
+    runOnLvgl([&]() {
         drew = flushes > before;
         verified = acted;
         if (slot == 0 && acted) {
             auto *stats = lv_obj_get_child(lv_obj_get_child(root, 1), 1);
-            verified = stats && std::strncmp(lv_label_get_text(stats), "结果", sizeof("结果") - 1) == 0;
+            verified = stats && std::strstr(lv_label_get_text(stats), i18n::tr("结果：", " · H ")) != nullptr;
             if (round == 1) {
                 ESP_LOGI(kSmokeTag, "random_lab shake_dispatch=%s", verified ? "passed" : "failed");
             }
@@ -326,8 +305,8 @@ bool smokeRunCycle(core::System &system, Desktop &desktop, lv_display_t *display
             auto *back_button = lv_obj_get_child(bar, 0);
             auto *back_label = lv_obj_get_child(back_button, 0);
             verified = smokeTap(back_button) && back_label &&
-                       std::strcmp(lv_label_get_text(back_label), "‹ 返回") == 0 &&
-                       lv_obj_get_child_count(content) == (slot == 5 ? 3u : 4u);
+                       std::strcmp(lv_label_get_text(back_label), i18n::tr("‹ 返回", "‹ Back")) == 0 &&
+                       lv_obj_get_child_count(content) == (slot == 5 ? 3u : 5u);
         } else if (slot == 1) {
             const uint32_t count = StorageService::instance().getMeritTotal() - merit_before;
             verified = acted && count == (round == 1 ? 50u : 1u);
@@ -343,7 +322,7 @@ bool smokeRunCycle(core::System &system, Desktop &desktop, lv_display_t *display
 
     vTaskDelay(pdMS_TO_TICKS(80));
     bool cleared = false;
-    runSmokeOnLvgl([&]() { cleared = lv_obj_get_child_count(layer) == 0 && flushes > before_back; });
+    runOnLvgl([&]() { cleared = lv_obj_get_child_count(layer) == 0 && flushes > before_back; });
     return acted && drew && verified && stopped && cleared;
 }
 
@@ -358,7 +337,8 @@ void runDeviceSmoke(core::System &system, Desktop &desktop, lv_display_t *displa
     ESP_ERROR_CHECK(esp_lv_adapter_lock(-1));
     lv_indev_enable(touch, false);
     auto *pager = findSmokePager(lv_display_get_screen_active(display));
-    const bool onboarding_suppressed = !findSmokeVisibleLabel(lv_layer_top(), "顶部实体按键");
+    const bool onboarding_suppressed = !findSmokeVisibleLabel(lv_layer_top(), "Choose your language") &&
+                                       !findSmokeVisibleLabel(lv_layer_top(), i18n::tr("顶部实体按键", "Top buttons"));
     lv_display_add_event_cb(display, countSmokeFlush, LV_EVENT_FLUSH_FINISH, &flushes);
     esp_lv_adapter_unlock();
     ESP_LOGI(kSmokeTag, "BEGIN rounds=%u apps=%u internal=%zu largest=%zu", kSmokeRounds,

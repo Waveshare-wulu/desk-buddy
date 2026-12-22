@@ -11,6 +11,8 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
 
 struct TileStyle {
@@ -80,8 +82,8 @@ bool Game2048App::run(void)
     renderBoard(nullptr);
     if (_engine.getState().game_over) {
         char sub[64];
-        std::snprintf(sub, sizeof(sub), "最终得分 %lu", static_cast<unsigned long>(_engine.getState().score));
-        showOverlay("本局已结束", sub, false);
+        std::snprintf(sub, sizeof(sub), tr("最终得分 %lu", "Final score %lu"), static_cast<unsigned long>(_engine.getState().score));
+        showOverlay(tr("本局已结束", "Game over"), sub, false);
     }
     return true;
 }
@@ -116,7 +118,7 @@ void Game2048App::buildUi()
         theme::kAccentOrangeFg,
         DeskBuddyApp::onBackBtnClicked,
         this,
-        "重开",
+        tr("重开", "Restart"),
         onRestartClicked
     );
 
@@ -155,8 +157,8 @@ void Game2048App::buildUi()
         *out_val = v;
     };
 
-    makePillScore("得分", theme::kAccentOrangeFg, &_score_lbl);
-    makePillScore("最高", theme::kAccentMintFg, &_best_lbl);
+    makePillScore(tr("得分", "Score"), theme::kAccentOrangeFg, &_score_lbl);
+    makePillScore(tr("最高", "Best"), theme::kAccentMintFg, &_best_lbl);
 
     _board_box = lv_obj_create(scr);
     lv_obj_remove_style_all(_board_box);
@@ -218,11 +220,11 @@ void Game2048App::buildUi()
     lv_obj_set_style_text_color(_overlay_sub, theme::color(theme::kTextPrimary), 0);
     lv_obj_align(_overlay_sub, LV_ALIGN_CENTER, 0, -14);
 
-    _overlay_continue_btn = theme::createPillButton(_overlay, "继续挑战", theme::kAccentMint, theme::kTextOnAccent, 200, 54, theme::fontMd());
+    _overlay_continue_btn = theme::createPillButton(_overlay, tr("继续挑战", "Keep playing"), theme::kAccentMint, theme::kTextOnAccent, 200, 54, theme::fontMd());
     lv_obj_align(_overlay_continue_btn, LV_ALIGN_CENTER, 0, 32);
     lv_obj_add_event_cb(_overlay_continue_btn, onContinueClicked, LV_EVENT_CLICKED, this);
 
-    lv_obj_t *again = theme::createPillButton(_overlay, "再来一局", theme::kAccentOrange, theme::kTextOnAccent, 200, 54, theme::fontMd());
+    lv_obj_t *again = theme::createPillButton(_overlay, tr("再来一局", "Play again"), theme::kAccentOrange, theme::kTextOnAccent, 200, 54, theme::fontMd());
     lv_obj_align(again, LV_ALIGN_CENTER, 0, 98);
     lv_obj_add_event_cb(again, onRestartClicked, LV_EVENT_CLICKED, this);
 
@@ -284,12 +286,12 @@ void Game2048App::applyMove(MoveDir dir)
     if (res.newly_won && !_dismissed_win) {
         SoundService::instance().play(SoundEffect::COMPLETE);
         saveProgress();
-        showOverlay("恭喜合成 2048!", "继续冲刺更高分吧", true);
+        showOverlay(tr("恭喜合成 2048!", "You reached 2048!"), tr("继续冲刺更高分吧", "Go for a higher score."), true);
     } else if (_engine.getState().game_over) {
         saveProgress();
         char sub[64];
-        std::snprintf(sub, sizeof(sub), "最终得分 %lu", static_cast<unsigned long>(_engine.getState().score));
-        showOverlay("本局结束", sub, false);
+        std::snprintf(sub, sizeof(sub), tr("最终得分 %lu", "Final score %lu"), static_cast<unsigned long>(_engine.getState().score));
+        showOverlay(tr("本局结束", "Game over"), sub, false);
     } else if (_engine.getState().best_score > old_best && (_engine.getState().score % 128 == 0)) {
         saveProgress();
     }

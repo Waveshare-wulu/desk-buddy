@@ -5,6 +5,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include "db_locale.hpp"
 
 namespace desk_buddy {
 
@@ -44,7 +45,7 @@ class RandomEngine {
 public:
     using RawRngFn = std::function<uint32_t()>;
 
-    explicit RandomEngine(RawRngFn rng_fn = nullptr);
+    explicit RandomEngine(RawRngFn rng_fn = nullptr, i18n::Lang language = i18n::Lang::ZH_CN);
 
     /** Unbiased uniform integer in [min_val, max_val]. Swaps if min_val > max_val. */
     int32_t uniformInt(int32_t min_val, int32_t max_val);
@@ -74,6 +75,7 @@ private:
     uint32_t uniformBound(uint32_t bound);
 
     RawRngFn _rng_fn;
+    i18n::Lang _language;
     uint32_t _fallback_state;
     std::vector<std::string> _custom_food_strings;
     std::vector<FoodItem> _custom_food_items;

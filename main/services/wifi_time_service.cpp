@@ -1,4 +1,5 @@
 #include "services/wifi_time_service.hpp"
+#include "ui/i18n/db_i18n.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -24,13 +25,15 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
 
 constexpr char TAG[] = "DB:WifiTime";
 constexpr char kPortalUrl[] = "http://192.168.4.1/";
-constexpr char kStartError[] = "Wi-Fi 启动失败，请重试";
-constexpr char kRtcError[] = "板载时钟写入失败，请重试";
-constexpr char kSaveError[] = "配置保存失败，请重试";
+constexpr i18n::Text kStartError = {"Wi-Fi 启动失败，请重试", "Could not start Wi-Fi. Try again."};
+constexpr i18n::Text kRtcError = {"板载时钟写入失败，请重试", "Could not set the clock. Try again."};
+constexpr i18n::Text kSaveError = {"配置保存失败，请重试", "Could not save Wi-Fi settings."};
 constexpr int64_t kPortalIdleUs = 5 * 60 * 1000000LL;
 constexpr uint32_t kWifiWorkerStackBytes = 6656;
 constexpr int64_t kStationTimeoutUs = 15 * 1000000LL;
@@ -426,7 +429,15 @@ private:
         }
         httpd_resp_set_type(req, "text/html; charset=utf-8");
         httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-        return httpd_resp_sendstr(req, portal_html_start);
+        const auto *content = std::strstr(portal_html_start, "<meta charset=");
+        if (i18n::getLanguage() != i18n::Lang::EN_US || !content) {
+            return httpd_resp_sendstr(req, portal_html_start);
+        }
+        auto result = httpd_resp_sendstr_chunk(req, "<!doctype html>\n<html lang=\"en-US\">\n");
+        if (result == ESP_OK) {
+            result = httpd_resp_sendstr_chunk(req, content);
+        }
+        return result == ESP_OK ? httpd_resp_sendstr_chunk(req, nullptr) : result;
     }
 
     static esp_err_t getNetworks(httpd_req_t *req)
@@ -552,15 +563,15 @@ bool WifiTimeService::submitLocked(Operation op, const WifiConfig &config, bool 
     switch (op) {
         case Operation::PORTAL:
             _status.state = WifiSyncState::STARTING_PORTAL;
-            _status.message = "正在开启热点";
+            _status.message = tr("正在开启热点", "Starting hotspot");
             break;
         case Operation::SCAN:
             _status.state = WifiSyncState::SCANNING;
-            _status.message = "正在扫描附近 Wi-Fi";
+            _status.message = tr("正在扫描附近 Wi-Fi", "Scanning nearby Wi-Fi");
             break;
         case Operation::SYNC:
             _status.state = WifiSyncState::CONNECTING;
-            _status.message = "正在连接 Wi-Fi";
+            _status.message = tr("正在连接 Wi-Fi", "Connecting to Wi-Fi");
             break;
         default:
             break;
@@ -573,7 +584,7 @@ bool WifiTimeService::submitLocked(Operation op, const WifiConfig &config, bool 
         if (!_worker_running) {
             _pending = {};
             _status.state = WifiSyncState::FAILED;
-            _status.message = kStartError;
+            _status.message = tr(kStartError);
             ESP_LOGW(TAG, "Unable to allocate Wi-Fi worker stack");
         }
     }
@@ -650,6 +661,9 @@ void WifiTimeService::scheduleBootSync()
 
 bool WifiTimeService::setManualTime(const DateTime &date)
 {
+    if (!ClockService::canStoreLocalTime(date)) {
+        return false;
+    }
     const std::lock_guard lock(_mutex);
     if (isConnecting(_status.state) || isProvisioning(_status.state)) {
         return false;
@@ -671,6 +685,25 @@ bool WifiTimeService::setManualTime(const DateTime &date)
     return updated;
 }
 
+bool WifiTimeService::setUtcOffset(int minutes)
+{
+    const std::lock_guard lock(_mutex);
+    auto &clock = ClockService::instance();
+    const int previous = clock.utcOffsetMinutes();
+    if (minutes == previous) {
+        return true;
+    }
+    if (!clock.applyUtcOffset(minutes)) {
+        return false;
+    }
+    if (!StorageService::instance().saveUtcOffsetMinutes(minutes)) {
+        clock.applyUtcOffset(previous);
+        return false;
+    }
+    ++_status.revision;
+    return true;
+}
+
 bool WifiTimeService::resetSettings()
 {
     const std::lock_guard lock(_mutex);
@@ -683,7 +716,7 @@ bool WifiTimeService::resetSettings()
         return false;
     }
     _config = {};
-    return true;
+    return ClockService::instance().applyUtcOffset(ClockService::kDefaultUtcOffset);
 }
 
 void WifiTimeService::publish(uint32_t ticket, WifiSyncState state, const char *message)
@@ -724,7 +757,7 @@ void WifiTimeService::runJob(const Job &job)
             if (!isCurrent(job.ticket)) {
                 return;
             }
-            publish(job.ticket, WifiSyncState::CONNECTING, "正在连接 Wi-Fi");
+            publish(job.ticket, WifiSyncState::CONNECTING, tr("正在连接 Wi-Fi", "Connecting to Wi-Fi"));
             [[fallthrough]];
         case Operation::SYNC:
             syncStation(job);
@@ -742,7 +775,7 @@ void WifiTimeService::runJob(const Job &job)
                 _status.access_points = results.access_points;
                 _status.access_point_count = results.access_point_count;
                 _status.state = scanned ? WifiSyncState::SCAN_READY : WifiSyncState::FAILED;
-                _status.message = scanned ? "" : "扫描失败，请刷新重试";
+                _status.message = scanned ? "" : tr("扫描失败，请刷新重试", "Scan failed. Refresh to retry.");
                 ++_status.revision;
             }
             break;
@@ -755,7 +788,7 @@ void WifiTimeService::runJob(const Job &job)
 void WifiTimeService::syncStation(const Job &job)
 {
     Radio radio;
-    const char *error = kStartError;
+    const char *error = tr(kStartError);
     bool synchronized = false;
     if (isCurrent(job.ticket) && radio.start() && radio.connect(job.config)) {
         const int64_t deadline = esp_timer_get_time() + kStationTimeoutUs;
@@ -773,10 +806,10 @@ void WifiTimeService::syncStation(const Job &job)
                     credentials_saved = saveConfigLocked(config);
                 }
             }
-            publish(job.ticket, WifiSyncState::SYNCING_SNTP, "已连接，正在网络校时");
+            publish(job.ticket, WifiSyncState::SYNCING_SNTP, tr("已连接，正在网络校时", "Connected. Syncing time."));
             const esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG_MULTIPLE(
                 3, ESP_SNTP_SERVER_LIST("ntp.aliyun.com", "cn.pool.ntp.org", "time.apple.com"));
-            error = "网络校时超时，请重试";
+            error = tr("网络校时超时，请重试", "Time sync timed out. Try again.");
             if (isCurrent(job.ticket) && reportError(esp_netif_sntp_init(&config), "esp_netif_sntp_init")) {
                 const int64_t sync_deadline = esp_timer_get_time() + kSntpTimeoutUs;
                 while (isCurrent(job.ticket) && esp_timer_get_time() < sync_deadline) {
@@ -784,7 +817,7 @@ void WifiTimeService::syncStation(const Job &job)
                         const std::lock_guard lock(_mutex);
                         if (isCurrent(job.ticket)) {
                             synchronized = updateClockLocked(time(nullptr), TimeSyncSource::SNTP);
-                            error = synchronized ? kSaveError : kRtcError;
+                            error = synchronized ? tr(kSaveError) : tr(kRtcError);
                         }
                         break;
                     }
@@ -793,12 +826,12 @@ void WifiTimeService::syncStation(const Job &job)
             }
             synchronized = synchronized && credentials_saved;
         } else {
-            error = "连接超时，请检查 Wi-Fi 密码和信号";
+            error = tr("连接超时，请检查 Wi-Fi 密码和信号", "Check the Wi-Fi signal and password.");
         }
     }
     radio.stop();
     publish(job.ticket, synchronized ? WifiSyncState::SUCCESS : WifiSyncState::FAILED,
-            synchronized ? "校时成功，Wi-Fi 已关闭" : error);
+            synchronized ? tr("校时成功，Wi-Fi 已关闭", "Time synced. Wi-Fi is off.") : error);
 }
 
 void WifiTimeService::provision(const Job &job)
@@ -816,7 +849,7 @@ void WifiTimeService::provision(const Job &job)
         {
             Portal portal(*this, job.ticket, networks);
             if (isCurrent(job.ticket) && portal.start()) {
-                publish(job.ticket, WifiSyncState::PORTAL_ACTIVE, "热点已开启 · 等待手机扫码");
+                publish(job.ticket, WifiSyncState::PORTAL_ACTIVE, tr("热点已开启 · 等待手机扫码", "Hotspot ready. Scan to join."));
                 result = portal.wait(router);
             }
         }
@@ -827,17 +860,17 @@ void WifiTimeService::provision(const Job &job)
     }
     switch (result) {
         case Portal::Result::ROUTER_SUBMITTED:
-            publish(job.ticket, WifiSyncState::CONNECTING, "正在连接 Wi-Fi");
+            publish(job.ticket, WifiSyncState::CONNECTING, tr("正在连接 Wi-Fi", "Connecting to Wi-Fi"));
             syncStation({Operation::SYNC, job.ticket, router, true});
             break;
         case Portal::Result::PHONE_SYNCED:
-            publish(job.ticket, WifiSyncState::SUCCESS, "手机校时成功，热点已关闭");
+            publish(job.ticket, WifiSyncState::SUCCESS, tr("手机校时成功，热点已关闭", "Time synced from phone. Hotspot is off."));
             break;
         case Portal::Result::EXPIRED:
-            publish(job.ticket, WifiSyncState::FAILED, "热点等待超时，请重新扫码");
+            publish(job.ticket, WifiSyncState::FAILED, tr("热点等待超时，请重新扫码", "Hotspot timed out. Scan the code again."));
             break;
         case Portal::Result::CANCELLED:
-            publish(job.ticket, WifiSyncState::FAILED, kStartError);
+            publish(job.ticket, WifiSyncState::FAILED, tr(kStartError));
             break;
     }
 }
@@ -845,9 +878,7 @@ void WifiTimeService::provision(const Job &job)
 bool WifiTimeService::updateClockLocked(time_t epoch, TimeSyncSource source)
 {
     struct tm local{};
-    if (!localTime(epoch, local) ||
-        !ClockService::instance().setDateTime(local.tm_year + 1900, local.tm_mon + 1, local.tm_mday,
-                                             local.tm_hour, local.tm_min, local.tm_sec)) {
+    if (!localTime(epoch, local) || !ClockService::instance().setEpoch(epoch)) {
         return false;
     }
     auto config = _config;

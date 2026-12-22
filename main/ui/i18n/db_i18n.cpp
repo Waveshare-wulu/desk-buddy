@@ -7,65 +7,36 @@ namespace {
 
 Lang g_lang = Lang::ZH_CN;
 
-constexpr const char *kStringsZh[static_cast<size_t>(StrId::MAX_COUNT)] = {
-    "随机实验室",
-    "电子木鱼",
-    "今日运势",
-    "2048",
-    "亲戚计算器",
-    "时间工具",
-    "系统设置",
+constexpr Text kStrings[] = {
+    {"随机实验室", "Random Lab"},
+    {"电子木鱼", "Wooden Fish"},
+    {"今日运势", "Daily Fortune"},
+    {"2048", "2048"},
+    {"亲戚计算器", "Family Terms"},
+    {"时间工具", "Time Tools"},
+    {"系统设置", "Settings"},
 
-    "返回",
-    "设置",
-    "重置",
-    "开始",
-    "暂停",
-    "继续",
-    "撤销",
-    "清空",
-    "保存",
-    "确认",
-    "取消",
+    {"返回", "Back"},
+    {"设置", "Settings"},
+    {"重置", "Reset"},
+    {"开始", "Start"},
+    {"暂停", "Pause"},
+    {"继续", "Resume"},
+    {"撤销", "Undo"},
+    {"清空", "Clear"},
+    {"保存", "Save"},
+    {"确认", "Confirm"},
+    {"取消", "Cancel"},
 
-    "未校时 · 点击设置",
-    "点击换一句",
-    "设置",
-    "仅供娱乐 · 开心摸鱼",
-    "点击或摇一摇触发",
-    "音效开",
-    "已静音",
+    {"未校时 · 点击设置", "Set the clock"},
+    {"点击换一句", "Tap for a new line"},
+    {"设置", "Settings"},
+    {"仅供娱乐 · 开心摸鱼", "For fun only"},
+    {"点击或摇一摇触发", "Tap or shake"},
+    {"音效开", "Sound on"},
+    {"已静音", "Muted"},
 };
-
-constexpr const char *kStringsEn[static_cast<size_t>(StrId::MAX_COUNT)] = {
-    "Random Lab",
-    "Wooden Fish",
-    "Fortune",
-    "2048",
-    "Relatives",
-    "Time Tools",
-    "Settings",
-
-    "Back",
-    "Settings",
-    "Reset",
-    "Start",
-    "Pause",
-    "Resume",
-    "Undo",
-    "Clear",
-    "Save",
-    "Confirm",
-    "Cancel",
-
-    "Time Unset",
-    "Tap Motto",
-    "Setup",
-    "For fun only",
-    "Tap or Shake",
-    "SFX On",
-    "Muted",
-};
+static_assert(sizeof(kStrings) / sizeof(kStrings[0]) == static_cast<size_t>(StrId::MAX_COUNT));
 
 }
 
@@ -79,13 +50,18 @@ Lang getLanguage()
     return g_lang;
 }
 
+const char *tr(Text text)
+{
+    return text.get(g_lang);
+}
+
 const char *tr(StrId id)
 {
     const auto idx = static_cast<size_t>(id);
     if (idx >= static_cast<size_t>(StrId::MAX_COUNT)) {
         return "";
     }
-    return (g_lang == Lang::EN_US) ? kStringsEn[idx] : kStringsZh[idx];
+    return tr(kStrings[idx]);
 }
 
 }

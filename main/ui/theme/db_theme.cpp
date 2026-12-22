@@ -1,10 +1,13 @@
 #include "db_theme.hpp"
+#include "ui/i18n/db_i18n.hpp"
 
 #include <cstring>
 
 #include "src/core/lv_obj_event_private.h"
 
 namespace desk_buddy::theme {
+
+using i18n::tr;
 
 namespace {
 
@@ -207,7 +210,7 @@ TopBarRefs createAppTopBar(
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
     refs.bar = bar;
 
-    lv_obj_t *back = createTopBarButton(bar, "‹ 返回", kTextPrimary, kBackButtonWidth, fontMd());
+    lv_obj_t *back = createTopBarButton(bar, tr("‹ 返回", "‹ Back"), kTextPrimary, kBackButtonWidth, fontMd());
     lv_obj_align(back, LV_ALIGN_LEFT_MID, 0, 0);
     if (back_cb) {
         lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, user_data);

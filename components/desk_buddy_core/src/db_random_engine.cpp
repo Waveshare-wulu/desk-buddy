@@ -7,137 +7,152 @@ namespace desk_buddy {
 
 namespace {
 
-constexpr FoodItem kBuiltinFoods[] = {
-    {"黄焖鸡米饭", "中餐", FoodCategory::CHINESE_MEAL},
-    {"隆江猪脚饭", "中餐", FoodCategory::CHINESE_MEAL},
-    {"鱼香肉丝盖饭", "中餐", FoodCategory::CHINESE_MEAL},
-    {"宫保鸡丁饭", "中餐", FoodCategory::CHINESE_MEAL},
-    {"番茄炒蛋盖饭", "中餐", FoodCategory::CHINESE_MEAL},
-    {"辣椒炒肉", "湘菜", FoodCategory::CHINESE_MEAL},
-    {"煲仔饭", "粤式", FoodCategory::CHINESE_MEAL},
-    {"烧腊双拼饭", "粤式", FoodCategory::CHINESE_MEAL},
-    {"水煮肉片", "川菜", FoodCategory::CHINESE_MEAL},
-    {"麻婆豆腐拌饭", "川菜", FoodCategory::CHINESE_MEAL},
-    {"酸菜鱼", "热菜", FoodCategory::CHINESE_MEAL},
-    {"石锅拌饭", "热饭", FoodCategory::CHINESE_MEAL},
-    {"咖喱鸡排饭", "简餐", FoodCategory::CHINESE_MEAL},
-    {"卤肉饭", "台式", FoodCategory::CHINESE_MEAL},
-    {"烤肉拌饭", "热饭", FoodCategory::CHINESE_MEAL},
-    {"自选称重麻辣烫", "热汤", FoodCategory::CHINESE_MEAL},
-    {"兰州牛肉面", "面食", FoodCategory::NOODLES},
-    {"重庆小面", "面食", FoodCategory::NOODLES},
-    {"红烧牛肉面", "面食", FoodCategory::NOODLES},
-    {"武汉热干面", "拌面", FoodCategory::NOODLES},
-    {"葱油拌面", "拌面", FoodCategory::NOODLES},
-    {"老北京炸酱面", "面食", FoodCategory::NOODLES},
-    {"柳州螺蛳粉", "嗦粉", FoodCategory::NOODLES},
-    {"云南过桥米线", "米线", FoodCategory::NOODLES},
-    {"桂林卤菜粉", "嗦粉", FoodCategory::NOODLES},
-    {"鲜肉小馄饨", "面食", FoodCategory::NOODLES},
-    {"手工水饺", "面食", FoodCategory::NOODLES},
-    {"油泼扯面", "面食", FoodCategory::NOODLES},
-    {"香辣鸡腿堡套餐", "快餐", FoodCategory::FAST_FOOD},
-    {"照烧鸡腿饭", "快餐", FoodCategory::FAST_FOOD},
-    {"牛肉卷配冰美式", "轻食", FoodCategory::FAST_FOOD},
-    {"鸡胸肉能量碗", "轻食", FoodCategory::FAST_FOOD},
-    {"金枪鱼三明治", "轻食", FoodCategory::FAST_FOOD},
-    {"意式肉酱面", "西式", FoodCategory::FAST_FOOD},
-    {"榴莲薄底披萨", "西式", FoodCategory::FAST_FOOD},
-    {"鲜虾滑蛋饭", "简餐", FoodCategory::FAST_FOOD},
-    {"日式肥牛饭", "简餐", FoodCategory::FAST_FOOD},
-    {"寿喜锅单人餐", "简餐", FoodCategory::FAST_FOOD},
-    {"肉夹馍配凉皮", "小吃", FoodCategory::SNACK},
-    {"杂粮煎饼果子", "小吃", FoodCategory::SNACK},
-    {"生煎包配牛肉汤", "小吃", FoodCategory::SNACK},
-    {"关东煮全家桶", "小吃", FoodCategory::SNACK},
-    {"烤冷面加烤肠", "小吃", FoodCategory::SNACK},
-    {"脆皮炸鸡配可乐", "解馋", FoodCategory::SNACK},
-    {"铁板鱿鱼配炒粉", "夜宵", FoodCategory::SNACK},
-    {"章鱼小丸子", "小吃", FoodCategory::SNACK},
-    {"锅贴配小米粥", "小吃", FoodCategory::SNACK},
-    {"钵钵鸡配冰粉", "小吃", FoodCategory::SNACK},
+struct LocalizedFood {
+    FoodItem zh;
+    FoodItem en;
+
+    constexpr LocalizedFood(i18n::Text name, i18n::Text tag, FoodCategory category)
+        : zh{name.zh, tag.zh, category}, en{name.en, tag.en, category}
+    {
+    }
+
+    const FoodItem &get(i18n::Lang language) const
+    {
+        return language == i18n::Lang::EN_US ? en : zh;
+    }
 };
 
-constexpr const char *kAnswers[] = {
-    "闭眼冲，别回头",
-    "先喝口水再决定",
-    "今天不适合卷",
-    "直觉早就告诉你了",
-    "拖一拖说不定就好了",
-    "可以，但别抱太大期待",
-    "换个思路会更顺",
-    "大胆点，没人盯着你",
-    "再等五分钟看看",
-    "不如先吃顿好的",
-    "答案是肯定的",
-    "先别急着答应",
-    "这事稳得像定海神针",
-    "听起来不太靠谱",
-    "交给明天的自己吧",
-    "现在就是最好时机",
-    "退一步海阔天空",
-    "别问了，去干就完了",
-    "小心有隐藏彩蛋",
-    "顺其自然反而最香",
-    "建议立刻执行",
-    "先睡一觉再说",
-    "你会感谢今天的克制",
-    "试试看，成本很低",
-    "把预期调低一半刚刚好",
-    "别纠结，选第一个",
-    "选第二个更惊喜",
-    "先摸三分钟鱼冷静下",
-    "找个搭子一起做",
-    "低调推进，别声张",
-    "放弃也是一种智慧",
-    "好运正在派送中",
-    "事情会比想象顺利",
-    "再确认一遍细节",
-    "别让别人替你做主",
-    "今天宜躺平，不宜硬刚",
-    "勇敢说不，一身轻松",
-    "小小放纵一下无妨",
-    "坚持一下就看到曙光",
-    "这个主意有点东西",
-    "先写个最简单的版本",
-    "别被完美主义困住",
-    "去晒晒太阳吧",
-    "大概率会有意外收获",
-    "先把手头小事清掉",
-    "慢就是快，别慌",
-    "别想太多，开心最重要",
-    "值得冒一次小险",
-    "暂缓行动，静观其变",
-    "答案藏在你的下一杯奶茶里",
-    "把复杂问题拆成两步",
-    "今天适合果断一点",
-    "不如抛个硬币决定",
-    "别回头看，往前走",
-    "这一局你占上风",
-    "先保存进度再说",
-    "听听反面意见也不亏",
-    "放心，问题不大",
-    "时机还差一点火候",
-    "放手去做，结果不会差",
+constexpr LocalizedFood kBuiltinFoods[] = {
+    {{"黄焖鸡米饭", "Braised chicken & rice"}, {"中餐", "Chinese"}, FoodCategory::CHINESE_MEAL},
+    {{"隆江猪脚饭", "Braised pork & rice"}, {"中餐", "Chinese"}, FoodCategory::CHINESE_MEAL},
+    {{"鱼香肉丝盖饭", "Garlic pork rice bowl"}, {"中餐", "Chinese"}, FoodCategory::CHINESE_MEAL},
+    {{"宫保鸡丁饭", "Kung pao chicken"}, {"中餐", "Chinese"}, FoodCategory::CHINESE_MEAL},
+    {{"番茄炒蛋盖饭", "Tomato & egg rice"}, {"中餐", "Chinese"}, FoodCategory::CHINESE_MEAL},
+    {{"辣椒炒肉", "Chili pork stir-fry"}, {"湘菜", "Hunan"}, FoodCategory::CHINESE_MEAL},
+    {{"煲仔饭", "Clay pot rice"}, {"粤式", "Cantonese"}, FoodCategory::CHINESE_MEAL},
+    {{"烧腊双拼饭", "Cantonese roast meats"}, {"粤式", "Cantonese"}, FoodCategory::CHINESE_MEAL},
+    {{"水煮肉片", "Sichuan poached pork"}, {"川菜", "Sichuan"}, FoodCategory::CHINESE_MEAL},
+    {{"麻婆豆腐拌饭", "Mapo tofu & rice"}, {"川菜", "Sichuan"}, FoodCategory::CHINESE_MEAL},
+    {{"酸菜鱼", "Fish & pickled greens"}, {"热菜", "Hot meal"}, FoodCategory::CHINESE_MEAL},
+    {{"石锅拌饭", "Stone bowl bibimbap"}, {"热饭", "Rice bowl"}, FoodCategory::CHINESE_MEAL},
+    {{"咖喱鸡排饭", "Chicken katsu curry"}, {"简餐", "Quick meal"}, FoodCategory::CHINESE_MEAL},
+    {{"卤肉饭", "Taiwanese pork rice"}, {"台式", "Taiwanese"}, FoodCategory::CHINESE_MEAL},
+    {{"烤肉拌饭", "Grilled beef bowl"}, {"热饭", "Rice bowl"}, FoodCategory::CHINESE_MEAL},
+    {{"自选称重麻辣烫", "Spicy hot pot"}, {"热汤", "Soup"}, FoodCategory::CHINESE_MEAL},
+    {{"兰州牛肉面", "Lanzhou beef noodles"}, {"面食", "Noodles & dumplings"}, FoodCategory::NOODLES},
+    {{"重庆小面", "Chongqing noodles"}, {"面食", "Noodles & dumplings"}, FoodCategory::NOODLES},
+    {{"红烧牛肉面", "Braised beef noodles"}, {"面食", "Noodles & dumplings"}, FoodCategory::NOODLES},
+    {{"武汉热干面", "Sesame noodles"}, {"拌面", "Mixed noodles"}, FoodCategory::NOODLES},
+    {{"葱油拌面", "Scallion oil noodles"}, {"拌面", "Mixed noodles"}, FoodCategory::NOODLES},
+    {{"老北京炸酱面", "Beijing bean noodles"}, {"面食", "Noodles & dumplings"}, FoodCategory::NOODLES},
+    {{"柳州螺蛳粉", "Miso ramen"}, {"嗦粉", "Noodles"}, FoodCategory::NOODLES},
+    {{"云南过桥米线", "Rice noodle soup"}, {"米线", "Rice noodles"}, FoodCategory::NOODLES},
+    {{"桂林卤菜粉", "Pad Thai"}, {"嗦粉", "Noodles"}, FoodCategory::NOODLES},
+    {{"鲜肉小馄饨", "Wonton soup"}, {"面食", "Noodles & dumplings"}, FoodCategory::NOODLES},
+    {{"手工水饺", "Pork dumplings"}, {"面食", "Noodles & dumplings"}, FoodCategory::NOODLES},
+    {{"油泼扯面", "Chili oil noodles"}, {"面食", "Noodles & dumplings"}, FoodCategory::NOODLES},
+    {{"香辣鸡腿堡套餐", "Spicy chicken sandwich"}, {"快餐", "Quick meal"}, FoodCategory::FAST_FOOD},
+    {{"照烧鸡腿饭", "Teriyaki chicken bowl"}, {"快餐", "Quick meal"}, FoodCategory::FAST_FOOD},
+    {{"牛肉卷配冰美式", "Beef wrap"}, {"轻食", "Light meal"}, FoodCategory::FAST_FOOD},
+    {{"鸡胸肉能量碗", "Chicken grain bowl"}, {"轻食", "Light meal"}, FoodCategory::FAST_FOOD},
+    {{"金枪鱼三明治", "Tuna sandwich"}, {"轻食", "Light meal"}, FoodCategory::FAST_FOOD},
+    {{"意式肉酱面", "Spaghetti bolognese"}, {"西式", "Western"}, FoodCategory::FAST_FOOD},
+    {{"榴莲薄底披萨", "Margherita pizza"}, {"西式", "Western"}, FoodCategory::FAST_FOOD},
+    {{"鲜虾滑蛋饭", "Chicken Caesar salad"}, {"简餐", "Quick meal"}, FoodCategory::FAST_FOOD},
+    {{"日式肥牛饭", "Japanese beef bowl"}, {"简餐", "Quick meal"}, FoodCategory::FAST_FOOD},
+    {{"寿喜锅单人餐", "Tomato soup & toast"}, {"简餐", "Quick meal"}, FoodCategory::FAST_FOOD},
+    {{"肉夹馍配凉皮", "Roujiamo sandwich"}, {"小吃", "Snack"}, FoodCategory::SNACK},
+    {{"杂粮煎饼果子", "Jianbing crepe"}, {"小吃", "Snack"}, FoodCategory::SNACK},
+    {{"生煎包配牛肉汤", "Pan-fried pork buns"}, {"小吃", "Snack"}, FoodCategory::SNACK},
+    {{"关东煮全家桶", "Grilled cheese"}, {"小吃", "Snack"}, FoodCategory::SNACK},
+    {{"烤冷面加烤肠", "Chips & salsa"}, {"小吃", "Snack"}, FoodCategory::SNACK},
+    {{"脆皮炸鸡配可乐", "Fried chicken"}, {"解馋", "Snack"}, FoodCategory::SNACK},
+    {{"铁板鱿鱼配炒粉", "Fries & aioli"}, {"夜宵", "Late bite"}, FoodCategory::SNACK},
+    {{"章鱼小丸子", "Takoyaki"}, {"小吃", "Snack"}, FoodCategory::SNACK},
+    {{"锅贴配小米粥", "Potstickers"}, {"小吃", "Snack"}, FoodCategory::SNACK},
+    {{"钵钵鸡配冰粉", "Hummus & pita"}, {"小吃", "Snack"}, FoodCategory::SNACK},
 };
 
-constexpr const char *kMottos[] = {
-    "带薪呼吸，也是核心竞争力",
-    "工作干不完，但鱼必须按时摸",
-    "屏幕亮着，灵魂先放个小假",
-    "今日目标：优雅地准点下班",
-    "代码可以重构，心情不能崩盘",
-    "适当摸鱼，有助于延长职业寿命",
-    "先喝杯水，剩下的交给缘分",
-    "别卷了，旁边工位都在偷笑",
-    "小歇五分钟，灵感自己找上门",
-    "电量够用，心态更要满格",
-    "只要我不焦虑，DDL 就追不上我",
-    "稳住节奏，世界不会因为慢一步塌掉",
-    "今天也要做一个快乐的桌面生物",
-    "把烦恼敲进木鱼，功德留给自己",
-    "人生很多难题，吃顿好的就解了一半",
-    "保持微笑，假装一切尽在掌握",
+constexpr i18n::Text kAnswers[] = {
+    {"闭眼冲，别回头", "Go for it. Keep moving."},
+    {"先喝口水再决定", "Have a sip of water first."},
+    {"今天不适合卷", "No need to overachieve today."},
+    {"直觉早就告诉你了", "Your gut already knows."},
+    {"拖一拖说不定就好了", "Give it a little time."},
+    {"可以，但别抱太大期待", "Yes, with modest expectations."},
+    {"换个思路会更顺", "Try a different angle."},
+    {"大胆点，没人盯着你", "Go ahead. No one's watching."},
+    {"再等五分钟看看", "Give it five more minutes."},
+    {"不如先吃顿好的", "Maybe get lunch first."},
+    {"答案是肯定的", "That's a yes."},
+    {"先别急着答应", "Hold off on saying yes."},
+    {"这事稳得像定海神针", "Looks like a safe bet."},
+    {"听起来不太靠谱", "That sounds a little shaky."},
+    {"交给明天的自己吧", "Let tomorrow-you handle it."},
+    {"现在就是最好时机", "Now's a good time."},
+    {"退一步海阔天空", "Take a step back."},
+    {"别问了，去干就完了", "You know what to do."},
+    {"小心有隐藏彩蛋", "There might be a surprise."},
+    {"顺其自然反而最香", "See how it plays out."},
+    {"建议立刻执行", "Go ahead and do it."},
+    {"先睡一觉再说", "Sleep on it."},
+    {"你会感谢今天的克制", "You'll be glad you waited."},
+    {"试试看，成本很低", "It's worth a small try."},
+    {"把预期调低一半刚刚好", "Keep your expectations low."},
+    {"别纠结，选第一个", "Pick the first one."},
+    {"选第二个更惊喜", "The second one has potential."},
+    {"先摸三分钟鱼冷静下", "Take a three-minute break."},
+    {"找个搭子一起做", "Find a buddy to do it with."},
+    {"低调推进，别声张", "Make a quiet start."},
+    {"放弃也是一种智慧", "It's okay to let it go."},
+    {"好运正在派送中", "Good luck is on its way."},
+    {"事情会比想象顺利", "This may go more smoothly than you think."},
+    {"再确认一遍细节", "Check the details once more."},
+    {"别让别人替你做主", "Make the call yourself."},
+    {"今天宜躺平，不宜硬刚", "Today could use a little less drama."},
+    {"勇敢说不，一身轻松", "A simple no will feel good."},
+    {"小小放纵一下无妨", "A little treat won't hurt."},
+    {"坚持一下就看到曙光", "Give it one more try."},
+    {"这个主意有点东西", "There's something to that idea."},
+    {"先写个最简单的版本", "Start with the simplest version."},
+    {"别被完美主义困住", "Good enough will do."},
+    {"去晒晒太阳吧", "Get a little sunshine."},
+    {"大概率会有意外收获", "A nice surprise may be waiting."},
+    {"先把手头小事清掉", "Clear one small thing first."},
+    {"慢就是快，别慌", "Slow down and you'll get there."},
+    {"别想太多，开心最重要", "Let yourself enjoy it."},
+    {"值得冒一次小险", "Take the small chance."},
+    {"暂缓行动，静观其变", "Wait and see."},
+    {"答案藏在你的下一杯奶茶里", "Ask again after your next bubble tea."},
+    {"把复杂问题拆成两步", "Split it into two steps."},
+    {"今天适合果断一点", "Today is a good day to decide."},
+    {"不如抛个硬币决定", "Leave it to a coin flip."},
+    {"别回头看，往前走", "Keep looking ahead."},
+    {"这一局你占上风", "You've got the upper hand."},
+    {"先保存进度再说", "Save your progress first."},
+    {"听听反面意见也不亏", "Hear the other side out."},
+    {"放心，问题不大", "It'll be fine."},
+    {"时机还差一点火候", "It needs a bit more time."},
+    {"放手去做，结果不会差", "Give it your best shot."},
+};
+
+constexpr i18n::Text kMottos[] = {
+    {"带薪呼吸，也是核心竞争力", "Taking a deep breath counts as work."},
+    {"工作干不完，但鱼必须按时摸", "Your backlog can survive a quick break."},
+    {"屏幕亮着，灵魂先放个小假", "Screen on. Brain on break."},
+    {"今日目标：优雅地准点下班", "Today's goal is to log off on time."},
+    {"代码可以重构，心情不能崩盘", "Refactor the code. Give yourself a break."},
+    {"适当摸鱼，有助于延长职业寿命", "A small break goes a long way."},
+    {"先喝杯水，剩下的交给缘分", "Drink water. Trust the rest to luck."},
+    {"别卷了，旁边工位都在偷笑", "You don't have to win at Monday."},
+    {"小歇五分钟，灵感自己找上门", "Take five and see what comes to mind."},
+    {"电量够用，心态更要满格", "Charge your battery, too."},
+    {"只要我不焦虑，DDL 就追不上我", "The deadline can wait a minute."},
+    {"稳住节奏，世界不会因为慢一步塌掉", "The world can wait while you catch up."},
+    {"今天也要做一个快乐的桌面生物", "Be nice to your desk buddy today."},
+    {"把烦恼敲进木鱼，功德留给自己", "Tap out the stress. Keep the merit."},
+    {"人生很多难题，吃顿好的就解了一半", "A good lunch solves half the problem."},
+    {"保持微笑，假装一切尽在掌握", "Smile like the build passed."},
 };
 
 constexpr size_t kBuiltinFoodCount = sizeof(kBuiltinFoods) / sizeof(kBuiltinFoods[0]);
@@ -148,8 +163,9 @@ constexpr int32_t kNumberMaxClamp = 99999;
 
 }
 
-RandomEngine::RandomEngine(RawRngFn rng_fn)
+RandomEngine::RandomEngine(RawRngFn rng_fn, i18n::Lang language)
     : _rng_fn(std::move(rng_fn))
+    , _language(language)
     , _fallback_state(0xA341316Cu)
 {
 }
@@ -201,7 +217,7 @@ void RandomEngine::setCustomFoods(std::vector<std::string> custom_names)
     _custom_food_items.reserve(_custom_food_strings.size());
     for (const auto &s : _custom_food_strings) {
         if (!s.empty()) {
-            _custom_food_items.push_back(FoodItem{s.c_str(), "自定义", FoodCategory::ALL});
+            _custom_food_items.push_back(FoodItem{s.c_str(), i18n::Text{"自定义", "Custom"}.get(_language), FoodCategory::ALL});
         }
     }
 }
@@ -212,8 +228,8 @@ size_t RandomEngine::getFoodCount(FoodCategory category) const
         return kBuiltinFoodCount + _custom_food_items.size();
     }
     size_t count = 0;
-    for (const auto &item : kBuiltinFoods) {
-        if (item.category == category) {
+    for (const auto &food : kBuiltinFoods) {
+        if (food.zh.category == category) {
             ++count;
         }
     }
@@ -225,7 +241,8 @@ const FoodItem &RandomEngine::pickFood(FoodCategory category, int *last_index_io
     std::vector<const FoodItem *> candidates;
     candidates.reserve(kBuiltinFoodCount + _custom_food_items.size());
 
-    for (const auto &item : kBuiltinFoods) {
+    for (const auto &food : kBuiltinFoods) {
+        const auto &item = food.get(_language);
         if (category == FoodCategory::ALL || item.category == category) {
             candidates.push_back(&item);
         }
@@ -237,7 +254,7 @@ const FoodItem &RandomEngine::pickFood(FoodCategory category, int *last_index_io
     }
 
     if (candidates.empty()) {
-        return kBuiltinFoods[0];
+        return kBuiltinFoods[0].get(_language);
     }
 
     int idx = static_cast<int>(uniformBound(static_cast<uint32_t>(candidates.size())));
@@ -266,13 +283,14 @@ const char *RandomEngine::pickAnswer(int *last_index_io)
     if (last_index_io) {
         *last_index_io = idx;
     }
-    return kAnswers[idx];
+    return kAnswers[idx].get(_language);
 }
 
 CoinFlipResult RandomEngine::flipCoin()
 {
     const bool heads = (uniformBound(2) == 0);
-    return CoinFlipResult{heads, heads ? "正面" : "反面"};
+    constexpr i18n::Text labels[] = {{"反面", "Tails"}, {"正面", "Heads"}};
+    return CoinFlipResult{heads, labels[heads].get(_language)};
 }
 
 DiceRollResult RandomEngine::rollDice(int dice_count)
@@ -316,7 +334,7 @@ const char *RandomEngine::pickMotto(int *last_index_io)
     if (last_index_io) {
         *last_index_io = idx;
     }
-    return kMottos[idx];
+    return kMottos[idx].get(_language);
 }
 
 }

@@ -59,7 +59,7 @@ bool runDisplayBenchmarkMode(core::System &system, Desktop &desktop, lv_obj_t *p
                              QueueHandle_t queue, core::AppId random_lab, DisplayProbe &probe)
 {
     for (unsigned index = 0; index < 10; ++index) {
-        runSmokeOnLvgl([&]() {
+        runOnLvgl([&]() {
             const unsigned page = index % 2;
             probe.scene = page == 0 ? "desktop0" : "desktop1";
             lv_tileview_set_tile_by_index(pager, page, 0, LV_ANIM_OFF);
@@ -68,7 +68,7 @@ bool runDisplayBenchmarkMode(core::System &system, Desktop &desktop, lv_obj_t *p
     }
 
     bool launched = false;
-    runSmokeOnLvgl([&]() {
+    runOnLvgl([&]() {
         probe.scene = "app_open";
         launched = smokeTap(findSmokeLauncher(pager, random_lab, 1));
     });
@@ -79,7 +79,7 @@ bool runDisplayBenchmarkMode(core::System &system, Desktop &desktop, lv_obj_t *p
 
     lv_obj_t *root = nullptr;
     lv_obj_t *coin_stage = nullptr;
-    runSmokeOnLvgl([&]() {
+    runOnLvgl([&]() {
         probe.scene = "coin_tool";
         root = lv_obj_get_child(desktop.appLayer(), 0);
         if (root) {
@@ -92,7 +92,7 @@ bool runDisplayBenchmarkMode(core::System &system, Desktop &desktop, lv_obj_t *p
         return false;
     }
     for (unsigned index = 0; index < 4; ++index) {
-        runSmokeOnLvgl([&]() {
+        runOnLvgl([&]() {
             probe.scene = "coin_flip";
             smokeTap(coin_stage);
         });
@@ -100,7 +100,7 @@ bool runDisplayBenchmarkMode(core::System &system, Desktop &desktop, lv_obj_t *p
     }
 
     bool hub = false;
-    runSmokeOnLvgl([&]() {
+    runOnLvgl([&]() {
         probe.scene = nullptr;
         hub = returnToSmokeRandomHub(root);
     });
@@ -110,7 +110,7 @@ bool runDisplayBenchmarkMode(core::System &system, Desktop &desktop, lv_obj_t *p
     }
 
     bool back = false;
-    runSmokeOnLvgl([&]() {
+    runOnLvgl([&]() {
         probe.scene = "app_close";
         auto *bar = lv_obj_get_child(root, 0);
         back = bar && smokeTap(lv_obj_get_child(bar, 0));
@@ -126,7 +126,7 @@ bool runDisplayBenchmark(core::System &system, Desktop &desktop, lv_display_t *d
     for (bool use_psram : {false, true}) {
         DisplayProbe probe{use_psram ? "psram" : "sram"};
         bool active = false;
-        runSmokeOnLvgl([&]() {
+        runOnLvgl([&]() {
             active = setDisplayBenchmarkBuffer(display, use_psram);
             if (active) {
                 lv_display_add_event_cb(display, sampleDisplayRefresh, LV_EVENT_REFR_START, &probe);
@@ -144,7 +144,7 @@ bool runDisplayBenchmark(core::System &system, Desktop &desktop, lv_display_t *d
         }
 
         const bool completed = runDisplayBenchmarkMode(system, desktop, pager, queue, random_lab, probe);
-        runSmokeOnLvgl([&]() {
+        runOnLvgl([&]() {
             lv_display_remove_event_cb_with_user_data(display, sampleDisplayRefresh, &probe);
         });
         if (!completed) {

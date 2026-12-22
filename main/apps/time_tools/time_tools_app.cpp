@@ -16,20 +16,22 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
 using namespace theme;
 
-constexpr const char *kPageTitles[] = {"下班倒计时", "番茄钟", "数字时钟"};
+constexpr i18n::Text kPageTitles[] = {{"下班倒计时", "Workday countdown"}, {"番茄钟", "Pomodoro"}, {"数字时钟", "Clock"}};
 
 constexpr struct {
-    const char *hint;
-    const char *action;
-    const char *badge;
+    i18n::Text hint;
+    i18n::Text action;
+    i18n::Text badge;
 } kPomodoroText[] = {
-    {"轻点圆环开始", "开始专注", "就绪"},
-    {"专注计时中", "暂停专注", "计时中"},
-    {"已暂停", "继续", "已暂停"},
-    {"本轮完成", "再来一轮", "已完成"},
+    {{"轻点圆环开始", "Tap the ring to start"}, {"开始专注", "Start focus"}, {"就绪", "Ready"}},
+    {{"专注计时中", "Focus session"}, {"暂停专注", "Pause"}, {"计时中", "Running"}},
+    {{"已暂停", "Paused"}, {"继续", "Resume"}, {"已暂停", "Paused"}},
+    {{"本轮完成", "Session complete"}, {"再来一轮", "Start again"}, {"已完成", "Done"}},
 };
 
 constexpr int kSelectEndpoint = 0;
@@ -175,7 +177,7 @@ void TimeToolsApp::buildUi()
     const auto top = createAppTopBar(root, "", kAccentCyanFg, onBackClicked, this);
     _back_label = lv_obj_get_child(top.back_btn, 0);
     _title_label = top.title_label;
-    _rtc_badge = createBadge(top.bar, "待校时 ›", kAccentAmberSoft, kAccentAmberFg);
+    _rtc_badge = createBadge(top.bar, tr("待校时 ›", "Set clock ›"), kAccentAmberSoft, kAccentAmberFg);
     lv_obj_align(_rtc_badge, LV_ALIGN_RIGHT_MID, 0, 0);
     lv_obj_add_flag(_rtc_badge, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_bg_color(_rtc_badge, lv_color_darken(color(kAccentAmberSoft), 22), LV_STATE_PRESSED);
@@ -202,7 +204,7 @@ void TimeToolsApp::showHub()
 {
     _in_hub = true;
     clearContent();
-    lv_label_set_text_static(_back_label, "‹ 返回");
+    lv_label_set_text_static(_back_label, tr("‹ 返回", "‹ Back"));
     lv_label_set_text(_title_label, i18n::tr(i18n::StrId::APP_TIME_TOOLS));
     buildHub();
     refreshView();
@@ -213,8 +215,8 @@ void TimeToolsApp::showPage(Page page)
     _in_hub = false;
     _page = page;
     clearContent();
-    lv_label_set_text_static(_back_label, "‹ 列表");
-    lv_label_set_text(_title_label, kPageTitles[static_cast<unsigned>(page)]);
+    lv_label_set_text_static(_back_label, tr("‹ 列表", "‹ Tools"));
+    lv_label_set_text(_title_label, tr(kPageTitles[static_cast<unsigned>(page)]));
     switch (page) {
         case Page::OFFWORK:  buildOffwork(); break;
         case Page::POMODORO: buildPomodoro(); break;
@@ -233,7 +235,7 @@ void TimeToolsApp::buildHub()
     auto *sunset = lv_image_create(offwork);
     lv_image_set_src(sunset, &db_icon_tt_offwork);
     lv_obj_set_pos(sunset, 0, 14);
-    addLabel(offwork, kPageTitles[0], 60, 10, fontMd());
+    addLabel(offwork, tr(kPageTitles[0]), 60, 10, fontMd());
     _offwork_view.status = addLabel(offwork, "", 60, 43, fontSm(), kTextSecondary);
     lv_obj_set_size(_offwork_view.status, 200, lv_font_get_line_height(fontSm()));
     lv_obj_set_style_text_letter_space(_offwork_view.status, -1, 0);
@@ -251,7 +253,7 @@ void TimeToolsApp::buildHub()
     lv_image_set_src(lv_image_create(pomo), &db_icon_tt_pomo);
     _pomo_view.badge = addBadge(pomo, "", kAccentCoralSoft, kAccentCoralFg);
     lv_obj_align(_pomo_view.badge, LV_ALIGN_TOP_RIGHT, 0, 8);
-    addLabel(pomo, kPageTitles[1], 0, 73, fontMd(), kTextSecondary);
+    addLabel(pomo, tr(kPageTitles[1]), 0, 73, fontMd(), kTextSecondary);
     _pomo_view.time = addLabel(pomo, "", 0, 101, fontXl());
     _pomo_view.completed = addLabel(pomo, "", 0, 0, fontSm(), kTextSecondary);
     lv_obj_align(_pomo_view.completed, LV_ALIGN_BOTTOM_LEFT, 0, 0);
@@ -261,7 +263,7 @@ void TimeToolsApp::buildHub()
     lv_obj_set_style_pad_all(clock, 17, 0);
     addCardAction(clock, onHubCardClicked, this, static_cast<unsigned>(Page::CLOCK), kAccentCyan);
     lv_image_set_src(lv_image_create(clock), &db_icon_tt_clock);
-    addLabel(clock, kPageTitles[2], 0, 73, fontMd(), kTextSecondary);
+    addLabel(clock, tr(kPageTitles[2]), 0, 73, fontMd(), kTextSecondary);
     _clock_view.time = addLabel(clock, "", 0, 101, fontXl());
     _clock_view.date = addLabel(clock, "", 0, 0, fontSm(), kTextSecondary);
     lv_obj_align(_clock_view.date, LV_ALIGN_BOTTOM_LEFT, 0, 0);
@@ -280,7 +282,7 @@ void TimeToolsApp::buildClock()
     lv_obj_align(_clock_view.time, LV_ALIGN_CENTER, 0, -4);
     _clock_view.date = addLabel(card, "", 0, 0, fontMd(), kAccentCyanFg);
     lv_obj_align(_clock_view.date, LV_ALIGN_BOTTOM_MID, 0, -34);
-    auto *hint = addLabel(card, "可在「系统设置 → 时间与校时」校准时间", 0, 0, fontSm(), kTextSecondary);
+    auto *hint = addLabel(card, tr("可在「系统设置 → 时间与校时」校准时间", "Set the clock under Settings → Time & Sync"), 0, 0, fontSm(), kTextSecondary);
     lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, 0);
 }
 
@@ -320,7 +322,7 @@ void TimeToolsApp::buildPomodoro()
         lv_obj_set_style_border_color(step, color(kBorderSubtle), 0);
         lv_obj_set_style_opa(step, LV_OPA_40, LV_STATE_DISABLED);
         lv_obj_align(lv_obj_get_child(step, 0), LV_ALIGN_CENTER, 0, -10);
-        lv_obj_align(addLabel(step, "分钟", 0, 0, fontSm(), kTextSecondary), LV_ALIGN_CENTER, 0, 17);
+        lv_obj_align(addLabel(step, tr("分钟", "min"), 0, 0, fontSm(), kTextSecondary), LV_ALIGN_CENTER, 0, 17);
         lv_obj_set_user_data(step, reinterpret_cast<void *>(static_cast<intptr_t>(i ? 5 : -5)));
         lv_obj_add_event_cb(step, onPomoStepMin, LV_EVENT_CLICKED, this);
         _pomo_view.steps[i] = step;
@@ -329,7 +331,7 @@ void TimeToolsApp::buildPomodoro()
     _pomo_view.completed = addLabel(_content_box, "", 0, 0, fontSm(), kTextSecondary);
     lv_obj_align(_pomo_view.completed, LV_ALIGN_TOP_MID, 0, 256);
 
-    auto *reset = createPillButton(_content_box, "重置", kBgCard, kTextSecondary, 152, 64);
+    auto *reset = createPillButton(_content_box, tr("重置", "Reset"), kBgCard, kTextSecondary, 152, 64);
     lv_obj_set_pos(reset, kPadScreen, 294);
     lv_obj_set_style_radius(reset, 22, 0);
     lv_obj_set_style_border_width(reset, 1, 0);
@@ -367,8 +369,8 @@ void TimeToolsApp::buildOffwork()
         lv_obj_set_pos(entry, kPadScreen + i * (kColumnWidth + kCardGap), 252);
         lv_obj_set_style_pad_hor(entry, 17, 0);
         lv_obj_set_style_border_color(entry, color(i == 0 ? 0xF2DAB4 : 0xBCE7DA), 0);
-        addLabel(entry, i == 0 ? "上班时间" : "下班时间", 0, 0, fontSm(), fg);
-        auto *hint = addLabel(entry, "修改", 0, 0, fontSm(), fg);
+        addLabel(entry, i == 0 ? tr("上班时间", "Work starts") : tr("下班时间", "Work ends"), 0, 0, fontSm(), fg);
+        auto *hint = addLabel(entry, tr("修改", "Edit"), 0, 0, fontSm(), fg);
         lv_obj_align(hint, LV_ALIGN_TOP_RIGHT, 0, 0);
         _offwork_view.endpoints[i] = addLabel(entry, "", 0, 0, fontXl());
         lv_obj_align(_offwork_view.endpoints[i], LV_ALIGN_BOTTOM_LEFT, 0, 0);
@@ -389,9 +391,9 @@ void TimeToolsApp::showShiftEditor(unsigned endpoint)
     lv_obj_set_size(_shift_editor, LV_PCT(100), 420);
     styleRootScreen(_shift_editor);
     lv_obj_set_style_radius(_shift_editor, 0, 0);
-    const auto top = createAppTopBar(_shift_editor, "设置上下班", kAccentMintFg,
-        onCancelShift, this, "保存", onSaveShift);
-    lv_label_set_text(lv_obj_get_child(top.back_btn, 0), "‹ 取消");
+    const auto top = createAppTopBar(_shift_editor, tr("设置上下班", "Work hours"), kAccentMintFg,
+        onCancelShift, this, tr("保存", "Save"), onSaveShift);
+    lv_label_set_text(lv_obj_get_child(top.back_btn, 0), tr("‹ 取消", "‹ Cancel"));
     _shift_save = top.action_btn;
 
     auto addButton = [this](lv_obj_t *parent, const char *label, int w, int h,
@@ -418,7 +420,7 @@ void TimeToolsApp::showShiftEditor(unsigned endpoint)
     lv_obj_set_pos(picker, kPadScreen, 116);
     lv_obj_set_style_pad_all(picker, 12, 0);
     _shift_summary = addLabel(picker, "", 0, 0, fontSm(), kTextSecondary);
-    auto *hint = addLabel(picker, "滚轮支持 1 分钟精度", 0, 0, fontSm(), kTextSecondary);
+    auto *hint = addLabel(picker, tr("滚轮支持 1 分钟精度", "Scroll to set the time"), 0, 0, fontSm(), kTextSecondary);
     lv_obj_align(hint, LV_ALIGN_TOP_RIGHT, 0, 0);
     for (unsigned i = 0; i < 2; ++i) {
         char options[60 * 3];
@@ -445,9 +447,9 @@ void TimeToolsApp::showShiftEditor(unsigned endpoint)
         _shift_rollers[i] = roller;
     }
     addLabel(picker, ":", 101, 78, fontXl());
-    constexpr const char *quick[] = {":00", ":30", "-5分", "+5分"};
+    constexpr i18n::Text quick[] = {{":00", ":00"}, {":30", ":30"}, {"-5分", "-5 min"}, {"+5分", "+5 min"}};
     for (unsigned i = 0; i < std::size(quick); ++i) {
-        auto *button = addButton(picker, quick[i], 82, 56, fontMd(), kBgCardElevated, kQuickMinute + i);
+        auto *button = addButton(picker, tr(quick[i]), 82, 56, fontMd(), kBgCardElevated, kQuickMinute + i);
         lv_obj_set_pos(button, 246 + (i % 2) * 90, 41 + (i / 2) * 64);
     }
 
@@ -455,7 +457,7 @@ void TimeToolsApp::showShiftEditor(unsigned endpoint)
     lv_obj_set_pos(presets, kPadScreen, 322);
     lv_obj_set_style_pad_hor(presets, 10, 0);
     lv_obj_set_style_pad_ver(presets, 8, 0);
-    addLabel(presets, "常用班制一键套用", 4, 0, fontSm(), kTextSecondary);
+    addLabel(presets, tr("常用班制一键套用", "Workday presets"), 4, 0, fontSm(), kTextSecondary);
     for (unsigned i = 0; i < std::size(kShifts); ++i) {
         auto *button = addButton(presets, kShifts[i].label, 100, 44, fontSm(), kBgCanvas, kPresetShift + i);
         lv_obj_set_style_pad_hor(button, 0, 0);
@@ -478,7 +480,7 @@ void TimeToolsApp::refreshShiftEditor(lv_anim_enable_t animate)
     for (unsigned i = 0; i < 2; ++i) {
         const bool active = _shift_endpoint == i;
         auto *label = lv_obj_get_child(_shift_tabs[i], 0);
-        lv_label_set_text_fmt(label, "%s %02d:%02d", i == 0 ? "上班" : "下班",
+        lv_label_set_text_fmt(label, "%s %02d:%02d", i == 0 ? tr("上班", "Start") : tr("下班", "End"),
             _draft_minutes[i] / 60, _draft_minutes[i] % 60);
         const auto soft = i == 0 ? kAccentAmberSoft : kAccentMintSoft;
         const auto accent = i == 0 ? kAccentAmber : kAccentMint;
@@ -501,11 +503,11 @@ void TimeToolsApp::refreshShiftEditor(lv_anim_enable_t animate)
     }
 
     if (span <= 0) {
-        lv_label_set_text(_shift_summary, "下班时间需晚于上班时间");
+        lv_label_set_text(_shift_summary, tr("下班时间需晚于上班时间", "End must follow start"));
     } else if (span % 60 == 0) {
-        lv_label_set_text_fmt(_shift_summary, "今日班次 %d小时", span / 60);
+        lv_label_set_text_fmt(_shift_summary, tr("今日班次 %d小时", "Workday: %d h"), span / 60);
     } else {
-        lv_label_set_text_fmt(_shift_summary, "今日班次 %d小时%d分", span / 60, span % 60);
+        lv_label_set_text_fmt(_shift_summary, tr("今日班次 %d小时%d分", "Workday: %d h %d min"), span / 60, span % 60);
     }
     lv_obj_set_style_text_color(_shift_summary, color(span > 0 ? kTextSecondary : kAccentCoralFg), 0);
     const auto save_fill = color(span > 0 ? kAccentMintFg : kBgCardElevated);
@@ -520,25 +522,25 @@ void TimeToolsApp::refreshOffwork(const DateTime &now)
     const auto status = computeOffWorkCountdown(now.valid, now.hour, now.minute, now.second,
         cfg.offwork_hour, cfg.offwork_min, cfg.work_start_hour, cfg.work_start_min);
 
-    const char *summary = "距离自由还有";
+    const char *summary = tr("距离自由还有", _in_hub ? "Ends in" : "Until quitting time");
     uint32_t fg = kAccentMintFg;
     uint32_t bg = kAccentMintSoft;
     char badge[24];
     std::snprintf(badge, sizeof(badge), "%d%%", status.progress_percent);
     switch (status.phase) {
         case WorkDayPhase::INVALID:
-            summary = now.valid ? (_in_hub ? "请调整班次" : "请调整上下班时间") : "时间未校准";
+            summary = now.valid ? (_in_hub ? tr("请调整班次", "Set hours") : tr("请调整上下班时间", "Set your start and end times")) : tr("时间未校准", "Clock unset");
             fg = kAccentCoralFg;
             bg = kAccentCoralSoft;
-            std::snprintf(badge, sizeof(badge), "%s", now.valid ? "需调整" : "待校时");
+            std::snprintf(badge, sizeof(badge), "%s", now.valid ? tr("需调整", "Check hours") : tr("待校时", "Clock unset"));
             break;
         case WorkDayPhase::BEFORE_WORK:
-            summary = "距离上班还有";
+            summary = tr("距离上班还有", _in_hub ? "Starts in" : "Until work starts");
             fg = kAccentCyanFg;
             bg = kAccentCyanSoft;
             break;
         case WorkDayPhase::OFF_WORK:
-            summary = "已到下班时间";
+            summary = tr("已到下班时间", _in_hub ? "Off work" : "You're off the clock");
             fg = kAccentAmberFg;
             bg = kAccentAmberSoft;
             break;
@@ -569,14 +571,14 @@ void TimeToolsApp::refreshOffwork(const DateTime &now)
     for (unsigned i = 0; i < 2; ++i) {
         std::snprintf(text, sizeof(text), "%02d:%02d", hours[i], minutes[i]);
         setTextIfChanged(_offwork_view.endpoints[i], text);
-        std::snprintf(text, sizeof(text), "%s %02d:%02d", i == 0 ? "上班" : "下班", hours[i], minutes[i]);
+        std::snprintf(text, sizeof(text), "%s %02d:%02d", i == 0 ? tr("上班", "Start") : tr("下班", "End"), hours[i], minutes[i]);
         setTextIfChanged(_offwork_view.scale[i * 2], text);
     }
     if (now.valid) {
-        std::snprintf(text, sizeof(text), "当前 %02d:%02d", now.hour, now.minute);
+        std::snprintf(text, sizeof(text), tr("当前 %02d:%02d", "Now %02d:%02d"), now.hour, now.minute);
         setTextIfChanged(_offwork_view.scale[1], text);
     } else {
-        setTextIfChanged(_offwork_view.scale[1], "当前 --:--");
+        setTextIfChanged(_offwork_view.scale[1], tr("当前 --:--", "Now --:--"));
     }
 }
 
@@ -592,13 +594,13 @@ void TimeToolsApp::refreshPomodoro(uint64_t now_ms, bool date_valid)
     const auto &labels = kPomodoroText[static_cast<unsigned>(status)];
     const auto completed = static_cast<unsigned>(_pomo.completedCount());
     if (_in_hub) {
-        setTextIfChanged(lv_obj_get_child(_pomo_view.badge, 0), labels.badge);
-        std::snprintf(text, sizeof(text), date_valid ? "今日已完成 %u 个" : "本次已完成 %u 个",
+        setTextIfChanged(lv_obj_get_child(_pomo_view.badge, 0), tr(labels.badge));
+        std::snprintf(text, sizeof(text), date_valid ? tr("今日已完成 %u 个", "Today: %u done") : tr("本次已完成 %u 个", "This session: %u done"),
                       date_valid ? static_cast<unsigned>(_completed_today) : completed);
     } else {
         lv_arc_set_value(_pomo_view.arc, 100 - _pomo.progressPercent(now_ms));
-        setTextIfChanged(_pomo_view.state, labels.hint);
-        setTextIfChanged(_pomo_view.primary_label, labels.action);
+        setTextIfChanged(_pomo_view.state, tr(labels.hint));
+        setTextIfChanged(_pomo_view.primary_label, tr(labels.action));
         for (auto *step : _pomo_view.steps) {
             if (status == PomodoroStatus::RUNNING) {
                 lv_obj_add_state(step, LV_STATE_DISABLED);
@@ -606,7 +608,7 @@ void TimeToolsApp::refreshPomodoro(uint64_t now_ms, bool date_valid)
                 lv_obj_remove_state(step, LV_STATE_DISABLED);
             }
         }
-        std::snprintf(text, sizeof(text), "本次已完成 %u 个番茄 · 支持后台计时", completed);
+        std::snprintf(text, sizeof(text), tr("本次已完成 %u 个番茄 · 支持后台计时", "Completed: %u · Timer runs in background"), completed);
     }
     setTextIfChanged(_pomo_view.completed, text);
 }
@@ -622,20 +624,20 @@ void TimeToolsApp::refreshClock(const DateTime &now)
     setTextIfChanged(_clock_view.time, text);
 
     if (now.valid) {
-        const auto *weekday = ClockService::weekdayChinese(now.weekday);
+        const auto *weekday = ClockService::weekdayLabel(now.weekday);
         if (_in_hub) {
-            std::snprintf(text, sizeof(text), "%d月%d日 · %s", now.month, now.day, weekday);
+            std::snprintf(text, sizeof(text), tr("%d月%d日 · %s", "%d/%d · %s"), now.month, now.day, weekday);
         } else {
-            std::snprintf(text, sizeof(text), "%04d年%02d月%02d日 · %s", now.year, now.month, now.day, weekday);
+            std::snprintf(text, sizeof(text), tr("%04d年%02d月%02d日 · %s", "%04d-%02d-%02d · %s"), now.year, now.month, now.day, weekday);
         }
         setTextIfChanged(_clock_view.date, text);
     } else {
-        setTextIfChanged(_clock_view.date, _in_hub ? "时间未校准" : "日期未校准（显示开机计时）");
+        setTextIfChanged(_clock_view.date, _in_hub ? tr("时间未校准", "Clock unset") : tr("日期未校准（显示开机计时）", "Clock unset · Showing uptime"));
     }
 
     if (!_in_hub) {
-        const char *status = ClockService::instance().isRtcPresent() ? "板载 RTC 已同步" : "系统时钟运行中";
-        updateBadge(_clock_view.badge, now.valid ? status : "待校时",
+        const char *status = ClockService::instance().isRtcPresent() ? tr("板载 RTC 已同步", "RTC synced") : tr("系统时钟运行中", "System clock running");
+        updateBadge(_clock_view.badge, now.valid ? status : tr("待校时", "Clock unset"),
                     now.valid ? kAccentMintSoft : kAccentAmberSoft, now.valid ? kAccentMintFg : kAccentAmberFg);
     }
 }
@@ -816,7 +818,7 @@ void TimeToolsApp::onSaveShift(lv_event_t *e)
 {
     auto *self = static_cast<TimeToolsApp *>(lv_event_get_user_data(e));
     if (self->_draft_minutes[1] <= self->_draft_minutes[0]) {
-        lv_label_set_text(self->_shift_summary, "请先调整上班和下班时间");
+        lv_label_set_text(self->_shift_summary, tr("请先调整上班和下班时间", "Set work hours first"));
         return;
     }
 
@@ -827,7 +829,7 @@ void TimeToolsApp::onSaveShift(lv_event_t *e)
     settings.offwork_hour = self->_draft_minutes[1] / 60;
     settings.offwork_min = self->_draft_minutes[1] % 60;
     if (!storage.updateSettings(settings)) {
-        lv_label_set_text(self->_shift_summary, "保存失败，请重试");
+        lv_label_set_text(self->_shift_summary, tr("保存失败，请重试", "Save failed. Try again."));
         lv_obj_set_style_text_color(self->_shift_summary, theme::color(theme::kAccentCoralFg), 0);
         return;
     }

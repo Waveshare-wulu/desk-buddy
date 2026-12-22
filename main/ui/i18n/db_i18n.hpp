@@ -1,13 +1,8 @@
 #pragma once
 
-#include <cstdint>
+#include "db_locale.hpp"
 
 namespace desk_buddy::i18n {
-
-enum class Lang : uint8_t {
-    ZH_CN = 0,
-    EN_US = 1,
-};
 
 enum class StrId : uint16_t {
     APP_RANDOM_LAB = 0,
@@ -44,5 +39,11 @@ enum class StrId : uint16_t {
 void setLanguage(Lang lang);
 Lang getLanguage();
 const char *tr(StrId id);
+const char *tr(Text text);
+
+inline const char *tr(const char *zh, const char *en)
+{
+    return tr({zh, en});
+}
 
 }

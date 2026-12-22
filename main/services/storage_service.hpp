@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include "db_game_2048_engine.hpp"
+#include "db_locale.hpp"
 #include "db_shake_detector.hpp"
 
 namespace desk_buddy {
@@ -16,10 +17,16 @@ struct SettingsData {
     uint8_t offwork_hour = 18;
     uint8_t offwork_min = 0;
     uint8_t pomodoro_min = 25;
-    uint8_t language = 0;             // Reserved; UI currently uses zh-CN (0)
+    uint8_t language = static_cast<uint8_t>(i18n::Lang::ZH_CN);
     uint8_t work_start_hour = 9;
     uint8_t work_start_min = 0;
     bool wifi_auto_sync = true;
+};
+
+enum class OnboardingStep : uint8_t {
+    LANGUAGE = 0,
+    COMPLETE = 1,
+    BUTTON_GUIDE = 2,
 };
 
 enum class TimeSyncSource : uint8_t {
@@ -45,8 +52,10 @@ public:
 
     const SettingsData &getSettings() const { return _settings; }
     bool updateSettings(const SettingsData &settings);
-    bool isButtonGuideSeen() const;
-    bool markButtonGuideSeen();
+    int16_t loadUtcOffsetMinutes(int16_t fallback) const;
+    bool saveUtcOffsetMinutes(int16_t minutes);
+    OnboardingStep onboardingStep() const;
+    bool saveOnboardingStep(OnboardingStep step);
     WifiConfig loadWifiConfig() const;
     bool saveWifiConfig(const WifiConfig &config);
 

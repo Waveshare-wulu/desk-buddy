@@ -57,6 +57,7 @@ public:
     void prepareForShutdown();
     void scheduleBootSync();
     bool setManualTime(const DateTime &time);
+    bool setUtcOffset(int minutes);
     bool resetSettings();
 
 private:

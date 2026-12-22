@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>摸鱼搭子配网</title>
+<title data-en="Desk Buddy Setup">摸鱼搭子配网</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0 auto; max-width: 440px; padding: 24px 18px; background: #faf6ee;
@@ -24,30 +24,43 @@
     background: #f3ece1; color: #3a302a; border: 1px solid #ddd3c5; font-weight: normal; }
   #status { color: #177e65; font-weight: bold; }
   #status.error { color: #aa3043; }
+  html[lang="en-US"] noscript [lang="zh-CN"],
+  html[lang="zh-CN"] noscript [lang="en-US"] { display: none; }
 </style>
-<h1>摸鱼搭子配网</h1>
+<h1 data-en="Desk Buddy Setup">摸鱼搭子配网</h1>
 <section>
-  <h2>直接校时</h2>
-  <p>手机时间将按 UTC+8 写入板载时钟。</p>
-  <button type="button" id="sync">同步手机时间</button>
+  <h2 data-en="Set the clock">直接校时</h2>
+  <p data-en="Desk Buddy uses your phone's time and the time zone set on the device.">同步手机时间后，按设备设置的时区显示。</p>
+  <button type="button" id="sync" data-en="Sync Phone Time">同步手机时间</button>
 </section>
 <form id="wifi">
-  <h2>连接 2.4 GHz Wi-Fi</h2>
-  <p>连接成功后设备会保存网络，并尝试自动校时。</p>
-  <label for="nearby">附近 Wi-Fi</label>
-  <select id="nearby"><option value="">正在读取附近 Wi-Fi…</option></select>
-  <label for="ssid">热点名称</label>
+  <h2 data-en="Connect to 2.4 GHz Wi-Fi">连接 2.4 GHz Wi-Fi</h2>
+  <p data-en="Desk Buddy will save the network and try to sync its clock.">连接成功后设备会保存网络，并尝试自动校时。</p>
+  <label for="nearby" data-en="Nearby Wi-Fi">附近 Wi-Fi</label>
+  <select id="nearby"><option value="" data-en="Looking for nearby Wi-Fi…">正在读取附近 Wi-Fi…</option></select>
+  <label for="ssid" data-en="Network name">热点名称</label>
   <input id="ssid" type="text" required maxlength="32" autocapitalize="off" autocorrect="off" spellcheck="false">
-  <label for="password">密码（开放网络留空）</label>
+  <label for="password" data-en="Password (leave blank for open networks)">密码（开放网络留空）</label>
   <div class="pwd-row">
     <input id="password" type="password" maxlength="64" autocomplete="off">
-    <button type="button" id="toggle-pwd" class="pwd-toggle">显示</button>
+    <button type="button" id="toggle-pwd" class="pwd-toggle" data-en="Show">显示</button>
   </div>
-  <button type="submit">连接并校时</button>
+  <button type="submit" data-en="Connect &amp; Sync">连接并校时</button>
 </form>
 <p id="status" role="status"></p>
-<noscript>此页面需要启用 JavaScript。也可以在设备上选择手动输入或离线校时。</noscript>
+<noscript>
+  <p lang="zh-CN">此页面需要启用 JavaScript。也可以在设备上选择手动输入或离线校时。</p>
+  <p lang="en-US">This page requires JavaScript. You can also enter Wi-Fi details or set the clock on Desk Buddy.</p>
+</noscript>
 <script>
+  const english = document.documentElement.lang === "en-US";
+  const tr = (zh, en) => english ? en : zh;
+  if (english) {
+    document.querySelectorAll("[data-en]").forEach(element => {
+      element.textContent = element.dataset.en;
+    });
+  }
+
   const ssid = document.querySelector('#ssid');
   const password = document.querySelector('#password');
   const nearby = document.querySelector('#nearby');
@@ -61,7 +74,7 @@
 
   async function send(path, body, success, failure) {
     buttons.forEach(button => { button.disabled = true; });
-    show('正在提交…');
+    show(tr('正在提交…', "Sending…"));
     try {
       const response = await fetch(path, {method: 'POST', headers: {'X-DeskBuddy': '1'}, body});
       if (!response.ok) throw new Error();
@@ -74,8 +87,8 @@
   }
 
   document.querySelector('#sync').onclick = () => send('/api/sync_time',
-    String(Math.floor(Date.now() / 1000)), '已写入板载时钟，设备即将关闭热点。',
-    '校时失败，请检查手机时间和设备状态后重试。');
+    String(Math.floor(Date.now() / 1000)), tr('已写入板载时钟，设备即将关闭热点。', "Clock set. Desk Buddy will close the hotspot."),
+    tr('校时失败，请检查手机时间和设备状态后重试。', "Sync failed. Check your phone's time and try again."));
 
   document.querySelector('#wifi').onsubmit = event => {
     event.preventDefault();
@@ -83,27 +96,27 @@
     const nameBytes = encode.encode(ssid.value);
     const passBytes = encode.encode(password.value);
     if (!nameBytes.length || nameBytes.length > 32) {
-      show('请输入 1 至 32 字节的热点名称。', true);
+      show(tr('请输入 1 至 32 字节的热点名称。', "The network name must be 1 to 32 bytes."), true);
       return;
     }
     const validPassword = /^[ -~]{8,63}$/.test(password.value) || /^[0-9a-f]{64}$/i.test(password.value);
     if (password.value && !validPassword) {
-      show('密码需要 8 至 63 个可打印 ASCII 字符，或 64 位十六进制密钥。', true);
+      show(tr('密码需要 8 至 63 个可打印 ASCII 字符，或 64 位十六进制密钥。', "Use 8 to 63 printable ASCII characters or a 64-digit hex key."), true);
       return;
     }
     const body = new Uint8Array(1 + nameBytes.length + passBytes.length);
     body[0] = nameBytes.length;
     body.set(nameBytes, 1);
     body.set(passBytes, 1 + nameBytes.length);
-    send('/api/wifi', body, '已提交。热点即将关闭，请在设备上查看连接和校时结果。',
-      '提交失败，请确认手机仍连接设备热点后重试。');
+    send('/api/wifi', body, tr('已提交。热点即将关闭，请在设备上查看连接和校时结果。', "Sent. The hotspot will close. Check the result on Desk Buddy."),
+      tr('提交失败，请确认手机仍连接设备热点后重试。', "Could not send. Stay connected to the Desk Buddy hotspot and try again."));
   };
 
   const togglePwd = document.querySelector('#toggle-pwd');
   togglePwd.onclick = () => {
     const show = password.type === 'password';
     password.type = show ? 'text' : 'password';
-    togglePwd.textContent = show ? '隐藏' : '显示';
+    togglePwd.textContent = show ? tr('隐藏', "Hide") : tr('显示', "Show");
   };
 
   nearby.onchange = () => {
@@ -115,11 +128,11 @@
     return response.json();
   }).then(networks => {
     for (const ap of networks) {
-      nearby.add(new Option(ap.ssid + (ap.secured ? '（加密）' : '（开放）'), ap.ssid));
+      nearby.add(new Option(ap.ssid + (ap.secured ? tr('（加密）', " (secured)") : tr('（开放）', " (open)")), ap.ssid));
     }
-    nearbyPlaceholder.textContent = networks.length ? '选择网络或手动填写' : '未找到附近 Wi-Fi，请手动填写';
+    nearbyPlaceholder.textContent = networks.length ? tr('选择网络或手动填写', "Choose a network or enter its name") : tr('未找到附近 Wi-Fi，请手动填写', "No nearby networks. Enter the network name.");
   }).catch(() => {
-    nearbyPlaceholder.textContent = '无法读取附近 Wi-Fi，请手动填写';
+    nearbyPlaceholder.textContent = tr('无法读取附近 Wi-Fi，请手动填写', "Could not read networks. Enter the network name.");
   });
 </script>
 </html>

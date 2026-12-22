@@ -16,6 +16,8 @@
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
 using namespace theme;
 
@@ -26,7 +28,7 @@ constexpr int kGridGap = kCardGap;
 constexpr const char *kVersion = "v1.0.1";
 
 struct PageStyle {
-    const char *title;
+    i18n::Text title;
     const lv_image_dsc_t *icon;
     uint32_t accent;
     uint32_t soft;
@@ -34,16 +36,16 @@ struct PageStyle {
 };
 
 constexpr PageStyle kPages[] = {
-    {"显示与护屏", &db_icon_set_display, kAccentAmber, kAccentAmberSoft, kAccentAmberFg},
-    {"声音与体感", &db_icon_set_sound, kAccentCyan, kAccentCyanSoft, kAccentCyanFg},
-    {"时间与校时", &db_icon_set_time, kAccentViolet, kAccentVioletSoft, kAccentVioletFg},
-    {"关于与重置", &db_icon_set_about, kAccentMint, kAccentMintSoft, kAccentMintFg},
+    {{"显示与护屏", "Display & sleep"}, &db_icon_set_display, kAccentAmber, kAccentAmberSoft, kAccentAmberFg},
+    {{"声音与体感", "Sound & shake"}, &db_icon_set_sound, kAccentCyan, kAccentCyanSoft, kAccentCyanFg},
+    {{"时间与校时", "Time & Sync"}, &db_icon_set_time, kAccentViolet, kAccentVioletSoft, kAccentVioletFg},
+    {{"关于与重置", "About & reset"}, &db_icon_set_about, kAccentMint, kAccentMintSoft, kAccentMintFg},
 };
 constexpr uint16_t kDimOptions[4] = {15, 30, 60, 0};
-constexpr const char *kDimLabels[4] = {"15秒", "30秒", "60秒", "关闭"};
+constexpr i18n::Text kDimLabels[4] = {{"15秒", "15 s"}, {"30秒", "30 s"}, {"60秒", "60 s"}, {"关闭", "Off"}};
 constexpr uint16_t kSleepOptions[4] = {60, 90, 180, 0};
-constexpr const char *kSleepLabels[4] = {"60秒", "90秒", "3分", "常亮"};
-constexpr const char *kShakeLabels[3] = {"低灵敏", "中灵敏", "高灵敏"};
+constexpr i18n::Text kSleepLabels[4] = {{"60秒", "60 s"}, {"90秒", "90 s"}, {"3分", "3 min"}, {"常亮", "Never"}};
+constexpr i18n::Text kShakeLabels[3] = {{"低灵敏", "Low"}, {"中灵敏", "Medium"}, {"高灵敏", "High"}};
 
 lv_obj_t *makeLabel(lv_obj_t *parent, const char *text, const lv_font_t *font,
                     uint32_t fg = kTextPrimary)
@@ -80,7 +82,7 @@ lv_obj_t *makePageCard(lv_obj_t *parent, int y, int height)
 }
 
 template <size_t N>
-void buildOptions(lv_obj_t *card, int width, int height, const char *const (&labels)[N],
+void buildOptions(lv_obj_t *card, int width, int height, const i18n::Text (&labels)[N],
                   lv_obj_t *(&buttons)[N], lv_event_cb_t callback, void *app)
 {
     constexpr int row_width = 408;
@@ -88,7 +90,7 @@ void buildOptions(lv_obj_t *card, int width, int height, const char *const (&lab
     auto *row = makeSurface(card, row_width, height);
     lv_obj_align(row, LV_ALIGN_BOTTOM_MID, 0, 0);
     for (size_t i = 0; i < N; ++i) {
-        auto *button = createPillButton(row, labels[i], kBgCanvas, kTextSecondary, width, height);
+        auto *button = createPillButton(row, tr(labels[i]), kBgCanvas, kTextSecondary, width, height);
         lv_obj_set_pos(button, i * (width + gap), 0);
         lv_obj_set_user_data(button, reinterpret_cast<void *>(i));
         lv_obj_add_event_cb(button, callback, LV_EVENT_CLICKED, app);
@@ -183,10 +185,11 @@ lv_obj_t *makeSlider(lv_obj_t *parent, int min, int value, uint32_t accent)
 
 }
 
-SettingsApp::SettingsApp(TimeChangedCb on_time_changed, std::function<void()> open_power)
+SettingsApp::SettingsApp(TimeChangedCb on_time_changed, std::function<void()> open_power, std::function<bool()> restart)
     : DeskBuddyApp("deskbuddy.settings", i18n::tr(i18n::StrId::APP_SETTINGS), &db_icon_settings, 2)
     , _on_time_changed(std::move(on_time_changed))
     , _open_power(std::move(open_power))
+    , _restart(std::move(restart))
 {
 }
 
@@ -248,10 +251,10 @@ void SettingsApp::buildUi()
     const auto top = createAppTopBar(root, "", kAccentSlate, onBackClicked, this);
     _back_btn = top.back_btn;
     _title_lbl = top.title_label;
-    _top_action = createTopBarButton(top.bar, "电源", kTextPrimary);
+    _top_action = createTopBarButton(top.bar, tr("电源", "Power"), kTextPrimary);
     lv_obj_align(_top_action, LV_ALIGN_RIGHT_MID, 0, 0);
     lv_obj_add_event_cb(_top_action, onTopActionClicked, LV_EVENT_CLICKED, this);
-    _top_badge = createBadge(top.bar, "可试按", kBgCanvas, kTextMuted);
+    _top_badge = createBadge(top.bar, tr("可试按", "Try it"), kBgCanvas, kTextMuted);
     lv_obj_clear_flag(_top_badge, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_align(_top_badge, LV_ALIGN_RIGHT_MID, 0, 0);
 
@@ -267,9 +270,9 @@ void SettingsApp::showHub()
     _button_guide.clear();
     _in_hub = true;
     _in_button_guide = false;
-    lv_label_set_text_static(lv_obj_get_child(_back_btn, 0), "‹ 返回");
+    lv_label_set_text_static(lv_obj_get_child(_back_btn, 0), tr("‹ 返回", "‹ Back"));
     lv_label_set_text_static(_title_lbl, i18n::tr(i18n::StrId::APP_SETTINGS));
-    updateTopAction("电源", kTextPrimary);
+    updateTopAction(tr("电源", "Power"), kTextPrimary);
 
     lv_obj_clean(_content_box);
     buildHub();
@@ -289,11 +292,12 @@ void SettingsApp::stopHubRefresh()
 
 void SettingsApp::buildHub()
 {
+    constexpr int kHubCardHeight = 142;
     for (int i = 0; i < 4; ++i) {
         const auto &page = kPages[i];
-        auto *card = createCard(_content_box, kGridWidth, 174, 26);
+        auto *card = createCard(_content_box, kGridWidth, kHubCardHeight, 26);
         lv_obj_set_pos(card, kSide + (i % 2) * (kGridWidth + kGridGap),
-                       4 + (i / 2) * (174 + kGridGap));
+                       4 + (i / 2) * (kHubCardHeight + kGridGap));
         lv_obj_set_style_pad_hor(card, 17, 0);
         lv_obj_set_style_pad_ver(card, 12, 0);
         lv_obj_set_style_border_color(card, color(page.accent), LV_STATE_PRESSED);
@@ -305,14 +309,31 @@ void SettingsApp::buildHub()
         auto *icon = lv_image_create(card);
         lv_image_set_src(icon, page.icon);
         lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_pos(makeLabel(card, page.title, fontSm(), kTextSecondary), 0, 56);
+        lv_obj_set_pos(makeLabel(card, tr(page.title), fontSm(), kTextSecondary), 56, 15);
         _hub_values[i] = makeLabel(card, "", fontLg());
-        lv_obj_set_pos(_hub_values[i], 0, 82);
+        lv_obj_set_pos(_hub_values[i], 0, 54);
         _hub_details[i] = makeLabel(card, "", fontSm(), kTextSecondary);
-        lv_obj_set_width(_hub_details[i], 180);
+        lv_obj_set_size(_hub_details[i], 180, lv_font_get_line_height(fontSm()));
         lv_label_set_long_mode(_hub_details[i], LV_LABEL_LONG_MODE_DOTS);
         lv_obj_align(_hub_details[i], LV_ALIGN_BOTTOM_LEFT, 0, 0);
     }
+
+    auto *language_card = createCard(_content_box, kCardWidth, 50, 18);
+    lv_obj_set_pos(language_card, kSide, 4 + 2 * (kHubCardHeight + kGridGap));
+    lv_obj_set_style_pad_all(language_card, 0, 0);
+    lv_obj_set_pos(makeLabel(language_card, tr("语言", "Language"), fontSm()), 14, 3);
+    _language_hint = makeLabel(language_card, tr("切换后重启", "Restarts to apply"), fontSm(), kTextSecondary);
+    lv_obj_set_pos(_language_hint, 14, 24);
+
+    const auto add_language = [&](i18n::Lang language, const char *label, int right) {
+        auto *button = createPillButton(language_card, label, kBgCanvas, kTextSecondary, 92, 36, fontSm());
+        lv_obj_align(button, LV_ALIGN_RIGHT_MID, -right, 0);
+        styleOptionPill(button, language == i18n::getLanguage(), kAccentMint, kAccentMintSoft, kAccentMintFg);
+        lv_obj_set_user_data(button, reinterpret_cast<void *>(static_cast<uintptr_t>(language)));
+        lv_obj_add_event_cb(button, onLanguageSelected, LV_EVENT_CLICKED, this);
+    };
+    add_language(i18n::Lang::ZH_CN, "中文", 112);
+    add_language(i18n::Lang::EN_US, "English", 12);
 }
 
 void SettingsApp::refreshHub()
@@ -324,30 +345,28 @@ void SettingsApp::refreshHub()
 
     std::snprintf(text, sizeof(text), "%u%%", cfg.brightness);
     setTextIfChanged(_hub_values[0], text);
-    char dim[24] = "关闭降亮";
-    char sleep[24] = "常亮";
-    if (cfg.dim_timeout_s) {
-        std::snprintf(dim, sizeof(dim), "%u秒降亮", cfg.dim_timeout_s);
-    }
-    if (cfg.sleep_timeout_s) {
-        std::snprintf(sleep, sizeof(sleep), "%u秒熄屏", cfg.sleep_timeout_s);
-    }
-    std::snprintf(text, sizeof(text), "%s · %s", dim, sleep);
+    char dim[24];
+    char sleep[24];
+    std::snprintf(dim, sizeof(dim), tr("%u秒降亮", "Dim %u s"), cfg.dim_timeout_s);
+    std::snprintf(sleep, sizeof(sleep), tr("%u秒熄屏", "Sleep %u s"), cfg.sleep_timeout_s);
+    std::snprintf(text, sizeof(text), "%s · %s",
+                  cfg.dim_timeout_s ? dim : tr("关闭降亮", "Dim off"),
+                  cfg.sleep_timeout_s ? sleep : tr("常亮", "Sleep off"));
     setTextIfChanged(_hub_details[0], text);
 
     std::snprintf(text, sizeof(text), "%u%%", cfg.volume);
-    setTextIfChanged(_hub_values[1], cfg.sound_enabled ? text : "已静音");
-    std::snprintf(text, sizeof(text), "摇一摇 · %s", kShakeLabels[cfg.shake_sensitivity % 3]);
+    setTextIfChanged(_hub_values[1], cfg.sound_enabled ? text : tr("已静音", "Muted"));
+    std::snprintf(text, sizeof(text), tr("摇一摇 · %s", "Shake · %s"), tr(kShakeLabels[cfg.shake_sensitivity % 3]));
     setTextIfChanged(_hub_details[1], text);
 
     std::snprintf(text, sizeof(text), "%02d:%02d", now.hour, now.minute);
     setTextIfChanged(_hub_values[2], now.valid ? text : "--:--");
     std::snprintf(text, sizeof(text), "%04d-%02d-%02d", now.year, now.month, now.day);
-    setTextIfChanged(_hub_details[2], now.valid ? text : "Wi-Fi 校时");
+    setTextIfChanged(_hub_details[2], now.valid ? text : tr("Wi-Fi 校时", "Wi-Fi sync"));
 
     std::snprintf(text, sizeof(text), "%d%%", battery.percent);
     setTextIfChanged(_hub_values[3], battery.battery_connected ? text : "--%");
-    setTextIfChanged(_hub_details[3], "硬件状态 · 实体按键");
+    setTextIfChanged(_hub_details[3], tr("硬件状态 · 实体按键", "Hardware · Buttons"));
 }
 
 void SettingsApp::showTab(Tab tab)
@@ -362,9 +381,9 @@ void SettingsApp::showTab(Tab tab)
     _reset_armed = false;
 
     const auto &page = kPages[static_cast<int>(tab)];
-    lv_label_set_text_static(lv_obj_get_child(_back_btn, 0), _direct_time_mode ? "‹ 返回" : "‹ 设置");
-    lv_label_set_text_static(_title_lbl, page.title);
-    updateTopAction(tab == Tab::ABOUT ? "按键" : nullptr, kAccentMintFg);
+    lv_label_set_text_static(lv_obj_get_child(_back_btn, 0), _direct_time_mode ? tr("‹ 返回", "‹ Back") : tr("‹ 设置", "‹ Settings"));
+    lv_label_set_text_static(_title_lbl, tr(page.title));
+    updateTopAction(tab == Tab::ABOUT ? tr("按键", "Buttons") : nullptr, kAccentMintFg);
 
     lv_obj_clean(_content_box);
     switch (tab) {
@@ -391,8 +410,8 @@ void SettingsApp::showButtonGuide()
 {
     _button_guide.clear();
     _in_button_guide = true;
-    lv_label_set_text_static(lv_obj_get_child(_back_btn, 0), "‹ 关于");
-    lv_label_set_text_static(_title_lbl, "实体按键");
+    lv_label_set_text_static(lv_obj_get_child(_back_btn, 0), tr("‹ 关于", "‹ About"));
+    lv_label_set_text_static(_title_lbl, tr("实体按键", "Physical buttons"));
     updateTopAction(nullptr, kTextPrimary);
     lv_obj_clean(_content_box);
     _button_guide.build(_content_box, false);
@@ -425,7 +444,7 @@ void SettingsApp::buildTabDisplay(lv_obj_t *parent)
     const auto &cfg = StorageService::instance().getSettings();
     auto *brightness = makePageCard(parent, 4, 114);
     lv_obj_set_style_pad_ver(brightness, 14, 0);
-    makeLabel(brightness, "屏幕亮度", fontMd());
+    makeLabel(brightness, tr("屏幕亮度", "Brightness"), fontMd());
     _bright_val_lbl = makeLabel(brightness, "", fontMd(), kAccentAmberFg);
     lv_obj_align(_bright_val_lbl, LV_ALIGN_TOP_RIGHT, 0, 0);
     auto *slider = makeSlider(brightness, 15, cfg.brightness, kAccentAmber);
@@ -433,14 +452,14 @@ void SettingsApp::buildTabDisplay(lv_obj_t *parent)
 
     auto *dim = makePageCard(parent, 129, 112);
     lv_obj_set_style_pad_ver(dim, 12, 0);
-    makeLabel(dim, "空闲自动降亮", fontSm());
-    lv_obj_align(makeLabel(dim, "保护 AMOLED 屏幕", fontSm(), kTextMuted), LV_ALIGN_TOP_RIGHT, 0, 0);
+    makeLabel(dim, tr("空闲自动降亮", "Idle dimming"), fontSm());
+    lv_obj_align(makeLabel(dim, tr("保护 AMOLED 屏幕", "Protect the AMOLED"), fontSm(), kTextMuted), LV_ALIGN_TOP_RIGHT, 0, 0);
     buildOptions(dim, 96, 54, kDimLabels, _dim_btns, onDimSelected, this);
 
     auto *sleep = makePageCard(parent, 252, 112);
     lv_obj_set_style_pad_ver(sleep, 12, 0);
-    makeLabel(sleep, "空闲自动熄屏", fontSm());
-    lv_obj_align(makeLabel(sleep, "轻触任意处唤醒", fontSm(), kTextMuted), LV_ALIGN_TOP_RIGHT, 0, 0);
+    makeLabel(sleep, tr("空闲自动熄屏", "Screen timeout"), fontSm());
+    lv_obj_align(makeLabel(sleep, tr("轻触任意处唤醒", "Tap to wake"), fontSm(), kTextMuted), LV_ALIGN_TOP_RIGHT, 0, 0);
     buildOptions(sleep, 96, 54, kSleepLabels, _sleep_btns, onSleepSelected, this);
 }
 
@@ -490,7 +509,7 @@ void SettingsApp::buildTabSound(lv_obj_t *parent)
     lv_obj_set_style_bg_color(row, color(kBgCardElevated), LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
 
-    lv_obj_set_pos(makeLabel(row, "提示与木鱼音效", fontMd()), 14, 10);
+    lv_obj_set_pos(makeLabel(row, tr("提示与木鱼音效", "Sound effects"), fontMd()), 14, 10);
     _sound_sub_lbl = makeLabel(row, "", fontSm(), kTextSecondary);
     lv_obj_set_pos(_sound_sub_lbl, 14, 38);
     _sound_switch = buildToggle(row, 72, 38, cfg.sound_enabled, onSoundSwitched);
@@ -500,7 +519,7 @@ void SettingsApp::buildTabSound(lv_obj_t *parent)
     lv_obj_set_style_bg_color(divider, color(kBorderSubtle), 0);
     lv_obj_set_style_bg_opa(divider, LV_OPA_COVER, 0);
 
-    lv_obj_set_pos(makeLabel(card, "扬声器音量", fontSm(), kTextSecondary), 0, 92);
+    lv_obj_set_pos(makeLabel(card, tr("扬声器音量", "Speaker volume"), fontSm(), kTextSecondary), 0, 92);
     _vol_val_lbl = makeLabel(card, "", fontMd(), kAccentCyanFg);
     lv_obj_align(_vol_val_lbl, LV_ALIGN_TOP_RIGHT, 0, 88);
     _volume_slider = makeSlider(card, 0, cfg.volume, kAccentCyan);
@@ -508,10 +527,10 @@ void SettingsApp::buildTabSound(lv_obj_t *parent)
 
     auto *shake = makePageCard(parent, 214, 146);
     lv_obj_set_style_pad_ver(shake, 13, 0);
-    makeLabel(shake, "摇一摇灵敏度", fontMd());
-    lv_obj_set_pos(makeLabel(shake, "用于随机实验室摇晃抽签与掷骰子", fontSm(), kTextSecondary), 0, 28);
+    makeLabel(shake, tr("摇一摇灵敏度", "Shake sensitivity"), fontMd());
+    lv_obj_set_pos(makeLabel(shake, tr("用于随机实验室摇晃抽签与掷骰子", "Shake to play in Random Lab"), fontSm(), kTextSecondary), 0, 28);
     const bool imu_ready = MotionService::instance().isReady();
-    auto *badge = createBadge(shake, imu_ready ? "IMU 正常" : "IMU 未就绪",
+    auto *badge = createBadge(shake, imu_ready ? tr("IMU 正常", "IMU ready") : tr("IMU 未就绪", "IMU offline"),
                              imu_ready ? kAccentMintSoft : kAccentAmberSoft,
                              imu_ready ? kAccentMintFg : kAccentAmberFg);
     lv_obj_clear_flag(badge, LV_OBJ_FLAG_CLICKABLE);
@@ -528,7 +547,7 @@ void SettingsApp::buildTabAbout(lv_obj_t *parent)
     lv_obj_set_style_pad_ver(brand, 11, 0);
 
     lv_obj_t *bn = lv_label_create(brand);
-    lv_label_set_text(bn, "摸鱼搭子 Desk Buddy");
+    lv_label_set_text(bn, tr("摸鱼搭子 Desk Buddy", "Desk Buddy"));
     lv_obj_set_style_text_font(bn, theme::fontMd(), 0);
     lv_obj_set_style_text_color(bn, theme::color(theme::kTextPrimary), 0);
     lv_obj_align(bn, LV_ALIGN_TOP_LEFT, 0, 0);
@@ -573,14 +592,14 @@ void SettingsApp::buildTabAbout(lv_obj_t *parent)
 
     lv_obj_t *imu_sub = nullptr;
     lv_obj_t *aud_sub = nullptr;
-    makeStatTile(kSide, 88,  "电池电量",   theme::kAccentMintFg,   &_bat_val_lbl, &_bat_sub_lbl);
-    makeStatTile(kSide + kGridWidth + kGridGap, 88,  "六轴传感器", theme::kAccentVioletFg, &_imu_val_lbl, &imu_sub);
-    makeStatTile(kSide, 196, "音频芯片",   theme::kAccentCyanFg,   &_aud_val_lbl, &aud_sub);
-    makeStatTile(kSide + kGridWidth + kGridGap, 196, "可用内存",   theme::kAccentAmberFg,  &_mem_val_lbl, &_mem_sub_lbl);
+    makeStatTile(kSide, 88,  tr("电池电量", "Battery"),   theme::kAccentMintFg,   &_bat_val_lbl, &_bat_sub_lbl);
+    makeStatTile(kSide + kGridWidth + kGridGap, 88,  tr("六轴传感器", "Motion sensor"), theme::kAccentVioletFg, &_imu_val_lbl, &imu_sub);
+    makeStatTile(kSide, 196, tr("音频芯片", "Audio chip"),   theme::kAccentCyanFg,   &_aud_val_lbl, &aud_sub);
+    makeStatTile(kSide + kGridWidth + kGridGap, 196, tr("可用内存", "Free memory"),   theme::kAccentAmberFg,  &_mem_val_lbl, &_mem_sub_lbl);
     if (imu_sub) lv_label_set_text(imu_sub, "QMI8658 IMU");
-    if (aud_sub) lv_label_set_text(aud_sub, "ES8311 扬声器");
+    if (aud_sub) lv_label_set_text(aud_sub, tr("ES8311 扬声器", "ES8311 speaker"));
 
-    _reset_btn = theme::createPillButton(parent, "恢复默认设置与清空记录", theme::kAccentCoralSoft, theme::kAccentCoralFg, kCardWidth, 60, theme::fontMd());
+    _reset_btn = theme::createPillButton(parent, tr("恢复默认设置与清空记录", "Reset settings and clear saves"), theme::kAccentCoralSoft, theme::kAccentCoralFg, kCardWidth, 60, theme::fontMd());
     lv_obj_set_style_radius(_reset_btn, 18, 0);
     lv_obj_set_style_border_width(_reset_btn, 1, 0);
     lv_obj_set_style_border_color(_reset_btn, theme::color(theme::kBorderCoral), 0);
@@ -604,9 +623,9 @@ void SettingsApp::refreshActiveTab()
                             kAccentMint, kAccentMintSoft, kAccentMintFg);
         }
     } else if (_active_tab == Tab::SOUND) {
-        setTextIfChanged(_sound_sub_lbl, !cfg.sound_enabled ? "已静音 · 点击恢复" :
-                        SoundService::instance().isHardwareReady() ? "整行点击可切换静音" :
-                        "无扬声器模式 · 点击静音");
+        setTextIfChanged(_sound_sub_lbl, !cfg.sound_enabled ? tr("已静音 · 点击恢复", "Muted · Tap to unmute") :
+                        SoundService::instance().isHardwareReady() ? tr("整行点击可切换静音", "Tap to mute") :
+                        tr("无扬声器模式 · 点击静音", "Speaker offline · Tap to mute"));
         lv_obj_set_state(_sound_switch, LV_STATE_CHECKED, cfg.sound_enabled);
         lv_obj_set_style_opa(_volume_slider, cfg.sound_enabled ? LV_OPA_COVER : LV_OPA_50, 0);
         lv_obj_set_style_text_color(_vol_val_lbl, color(cfg.sound_enabled ? kAccentCyanFg : kTextMuted), 0);
@@ -627,14 +646,14 @@ void SettingsApp::refreshActiveTab()
         }
         if (_bat_sub_lbl) {
             std::snprintf(buf, sizeof(buf), "%umV · %s",
-                          bat.batt_mv, bat.charging ? "充电中" : (bat.vbus_in ? "USB供电" : "电池"));
+                          bat.batt_mv, bat.charging ? tr("充电中", "Charging") : (bat.vbus_in ? tr("USB供电", "USB") : tr("电池", "Battery")));
             lv_label_set_text(_bat_sub_lbl, buf);
         }
         if (_imu_val_lbl) {
-            lv_label_set_text(_imu_val_lbl, MotionService::instance().isReady() ? "已就绪" : "未就绪");
+            lv_label_set_text(_imu_val_lbl, MotionService::instance().isReady() ? tr("已就绪", "Ready") : tr("未就绪", "Offline"));
         }
         if (_aud_val_lbl) {
-            lv_label_set_text(_aud_val_lbl, SoundService::instance().isHardwareReady() ? "已就绪" : "静音降级");
+            lv_label_set_text(_aud_val_lbl, SoundService::instance().isHardwareReady() ? tr("已就绪", "Ready") : tr("静音降级", "No speaker"));
         }
         if (_mem_val_lbl) {
             std::snprintf(buf, sizeof(buf), "%.1f MB", static_cast<double>(psram_kb) / 1024.0);
@@ -651,7 +670,7 @@ void SettingsApp::refreshActiveTab()
                 _reset_armed ? kAccentCoral : kAccentCoralSoft), 22), LV_STATE_PRESSED);
             lv_obj_set_style_text_color(_reset_btn_lbl, theme::color(
                 _reset_armed ? theme::kTextOnAccent : theme::kAccentCoralFg), 0);
-            lv_label_set_text(_reset_btn_lbl, _reset_armed ? "再次点击确认清空全部数据!" : "恢复默认设置与清空记录");
+            lv_label_set_text(_reset_btn_lbl, _reset_armed ? tr("再次点击确认清空全部数据!", "Tap again to clear all data") : tr("恢复默认设置与清空记录", "Reset settings and clear saves"));
         }
     }
 }
@@ -796,6 +815,27 @@ void SettingsApp::onShakeSelected(lv_event_t *e)
     self->refreshActiveTab();
 }
 
+void SettingsApp::onLanguageSelected(lv_event_t *e)
+{
+    auto *self = static_cast<SettingsApp *>(lv_event_get_user_data(e));
+    auto *button = lv_event_get_current_target_obj(e);
+    const auto language = static_cast<uint8_t>(reinterpret_cast<uintptr_t>(lv_obj_get_user_data(button)));
+    auto &storage = StorageService::instance();
+    auto settings = storage.getSettings();
+    if (settings.language != language) {
+        settings.language = language;
+        if (!storage.updateSettings(settings)) {
+            lv_label_set_text_static(self->_language_hint, tr("保存失败，请重试", "Save failed. Retry."));
+            return;
+        }
+    }
+    if (i18n::languageFromSetting(language) == i18n::getLanguage()) {
+        lv_label_set_text_static(self->_language_hint, tr("切换后重启", "Restarts to apply"));
+    } else if (!self->_restart || !self->_restart()) {
+        lv_label_set_text_static(self->_language_hint, tr("已保存，重启后生效", "Saved. Restart to apply."));
+    }
+}
+
 void SettingsApp::onFactoryReset(lv_event_t *e)
 {
     auto *self = static_cast<SettingsApp *>(lv_event_get_user_data(e));
@@ -807,7 +847,10 @@ void SettingsApp::onFactoryReset(lv_event_t *e)
         return;
     }
     self->_reset_armed = false;
-    WifiTimeService::instance().resetSettings();
+    if (!WifiTimeService::instance().resetSettings()) {
+        lv_label_set_text_static(self->_reset_btn_lbl, tr("重置失败，请重试", "Reset failed. Retry."));
+        return;
+    }
     const auto &cfg = StorageService::instance().getSettings();
     PowerService::instance().setBrightness(cfg.brightness);
     PowerService::instance().setTimeouts(cfg.dim_timeout_s, cfg.sleep_timeout_s);
@@ -815,6 +858,12 @@ void SettingsApp::onFactoryReset(lv_event_t *e)
     SoundService::instance().setVolume(cfg.volume);
     MotionService::instance().setSensitivity(static_cast<ShakeSensitivity>(cfg.shake_sensitivity));
     self->refreshActiveTab();
+    if (self->_on_time_changed) {
+        self->_on_time_changed();
+    }
+    if (!self->_restart || !self->_restart()) {
+        lv_label_set_text_static(self->_reset_btn_lbl, tr("重启后选择语言", "Restart to choose a language"));
+    }
 }
 
 }

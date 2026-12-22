@@ -1,16 +1,22 @@
 #include "clock_service.hpp"
+#include "ui/i18n/db_i18n.hpp"
 
+#include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <sys/time.h>
 #include "esp_log.h"
 
 namespace desk_buddy {
 
+using i18n::tr;
+
 namespace {
 constexpr const char *TAG = "DB:Clock";
 constexpr uint8_t kPcf85063Addr = 0x51;
 constexpr uint8_t kRegSeconds = 0x04;
 constexpr int kI2cTimeoutMs = 100;
+constexpr int kRtcOffsetSeconds = 8 * 60 * 60;
 
 uint8_t bcdToDec(uint8_t bcd)
 {
@@ -22,13 +28,22 @@ uint8_t decToBcd(uint8_t dec)
     return static_cast<uint8_t>(((dec / 10) << 4) | (dec % 10));
 }
 
-int computeWeekday(int y, int m, int d)
+time_t rtcEpoch(const DateTime &dt)
 {
-    static constexpr int t[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
-    if (m < 3) {
-        y -= 1;
-    }
-    return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
+    struct tm rtc{};
+    rtc.tm_year = dt.year - 1900;
+    rtc.tm_mon = dt.month - 1;
+    rtc.tm_mday = dt.day;
+    rtc.tm_hour = dt.hour;
+    rtc.tm_min = dt.minute;
+    rtc.tm_sec = dt.second;
+    return timegm(&rtc) - kRtcOffsetSeconds;
+}
+
+bool syncSystemClock(time_t epoch)
+{
+    const struct timeval tv = {.tv_sec = epoch, .tv_usec = 0};
+    return epoch > 0 && settimeofday(&tv, nullptr) == 0;
 }
 
 }
@@ -39,10 +54,29 @@ ClockService &ClockService::instance()
     return s_inst;
 }
 
-bool ClockService::init(i2c_master_bus_handle_t i2c_bus)
+bool ClockService::applyUtcOffset(int minutes)
 {
-    setenv("TZ", "CST-8", 1);
+    if (minutes < kMinUtcOffset || minutes > kMaxUtcOffset || minutes % kUtcOffsetStep != 0) {
+        return false;
+    }
+    char zone[16];
+    const int magnitude = std::abs(minutes);
+    std::snprintf(zone, sizeof(zone), "UTC%c%02d:%02d", minutes < 0 ? '+' : '-', magnitude / 60, magnitude % 60);
+    if (setenv("TZ", zone, 1) != 0) {
+        return false;
+    }
     tzset();
+    _utc_offset_minutes = minutes;
+    ESP_LOGI(TAG, "Local UTC offset: %d minutes", minutes);
+    return true;
+}
+
+bool ClockService::init(i2c_master_bus_handle_t i2c_bus, int utc_offset_minutes)
+{
+    if (!applyUtcOffset(utc_offset_minutes) && !applyUtcOffset(kDefaultUtcOffset)) {
+        ESP_LOGE(TAG, "Unable to set time zone");
+        return false;
+    }
 
     if (i2c_bus == nullptr) {
         ESP_LOGW(TAG, "I2C bus handle is NULL, running without hardware RTC");
@@ -62,14 +96,13 @@ bool ClockService::init(i2c_master_bus_handle_t i2c_bus)
     DateTime dt{};
     if (readRtc(dt)) {
         _rtc_present = true;
-        if (dt.valid) {
-            syncSystemClock(dt);
+        if (dt.valid && syncSystemClock(rtcEpoch(dt))) {
             _time_valid = true;
             ESP_LOGI(TAG, "RTC time loaded: %04d-%02d-%02d %02d:%02d:%02d",
                      dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second);
         } else {
             _time_valid = false;
-            ESP_LOGW(TAG, "PCF85063A present but time uncalibrated (OS flag set or out of range)");
+            ESP_LOGW(TAG, "Could not initialize system time from PCF85063A");
         }
         return true;
     }
@@ -107,9 +140,6 @@ bool ClockService::readRtc(DateTime &out)
                 out.minute >= 0 && out.minute <= 59 &&
                 out.second >= 0 && out.second <= 59;
 
-    if (out.valid) {
-        out.weekday = computeWeekday(out.year, out.month, out.day);
-    }
     return true;
 }
 
@@ -126,61 +156,30 @@ bool ClockService::writeRtc(const DateTime &dt)
     buf[4] = decToBcd(static_cast<uint8_t>(dt.day));
     buf[5] = static_cast<uint8_t>(dt.weekday & 0x07);
     buf[6] = decToBcd(static_cast<uint8_t>(dt.month));
-    buf[7] = decToBcd(static_cast<uint8_t>(dt.year >= 2000 ? dt.year - 2000 : 26));
+    buf[7] = decToBcd(static_cast<uint8_t>(dt.year - 2000));
 
     esp_err_t err = i2c_master_transmit(_rtc_dev, buf, sizeof(buf), kI2cTimeoutMs);
     return err == ESP_OK;
 }
 
-void ClockService::syncSystemClock(const DateTime &dt)
+bool ClockService::setEpoch(time_t epoch)
 {
-    struct tm t = {};
-    t.tm_year = dt.year - 1900;
-    t.tm_mon = dt.month - 1;
-    t.tm_mday = dt.day;
-    t.tm_hour = dt.hour;
-    t.tm_min = dt.minute;
-    t.tm_sec = dt.second;
-    t.tm_isdst = 0;
-
-    time_t epoch = mktime(&t);
-    if (epoch > 0) {
-        struct timeval tv = {.tv_sec = epoch, .tv_usec = 0};
-        settimeofday(&tv, nullptr);
-    }
-}
-
-bool ClockService::setDateTime(int year, int month, int day, int hour, int minute, int second)
-{
-    if (year < 2024 || year > 2099 || month < 1 || month > 12) {
+    const time_t rtc_epoch = epoch + kRtcOffsetSeconds;
+    struct tm rtc{};
+    if (!gmtime_r(&rtc_epoch, &rtc) || rtc.tm_year < 124 || rtc.tm_year > 199) {
         return false;
     }
-    const int max_day = daysInMonth(year, month);
-    if (day < 1) day = 1;
-    if (day > max_day) day = max_day;
-    if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) {
+    const DateTime dt{
+        .year = rtc.tm_year + 1900, .month = rtc.tm_mon + 1, .day = rtc.tm_mday,
+        .hour = rtc.tm_hour, .minute = rtc.tm_min, .second = rtc.tm_sec,
+        .weekday = rtc.tm_wday, .valid = true,
+    };
+    if (!writeRtc(dt) || !syncSystemClock(epoch)) {
+        ESP_LOGW(TAG, "Could not update the RTC and system clock");
         return false;
     }
-
-    DateTime dt{};
-    dt.year = year;
-    dt.month = month;
-    dt.day = day;
-    dt.hour = hour;
-    dt.minute = minute;
-    dt.second = second;
-    dt.weekday = computeWeekday(year, month, day);
-    dt.valid = true;
-
-    if (!writeRtc(dt)) {
-        ESP_LOGW(TAG, "PCF85063A RTC write failed");
-        return false;
-    }
-    syncSystemClock(dt);
     _rtc_present = true;
     _time_valid = true;
-    ESP_LOGI(TAG, "Updated PCF85063A RTC: %04d-%02d-%02d %02d:%02d:%02d",
-             year, month, day, hour, minute, second);
     return true;
 }
 
@@ -191,9 +190,8 @@ DateTime ClockService::getNow() const
     struct tm ti = {};
     dt.valid = isTimeValid();
     time(&now);
-    localtime_r(&now, &ti);
-
     if (dt.valid) {
+        localtime_r(&now, &ti);
         dt.year = ti.tm_year + 1900;
         dt.month = ti.tm_mon + 1;
         dt.day = ti.tm_mday;
@@ -202,6 +200,7 @@ DateTime ClockService::getNow() const
         dt.second = ti.tm_sec;
         dt.weekday = ti.tm_wday;
     } else {
+        gmtime_r(&now, &ti);
         dt.year = 2026;
         dt.month = 1;
         dt.day = 1;
@@ -213,15 +212,15 @@ DateTime ClockService::getNow() const
     return dt;
 }
 
-const char *ClockService::weekdayChinese(int weekday)
+const char *ClockService::weekdayLabel(int weekday)
 {
-    static constexpr const char *kWeekdays[7] = {
-        "周日", "周一", "周二", "周三", "周四", "周五", "周六"
+    static constexpr i18n::Text kWeekdays[7] = {
+        {"周日", "Sun"}, {"周一", "Mon"}, {"周二", "Tue"}, {"周三", "Wed"}, {"周四", "Thu"}, {"周五", "Fri"}, {"周六", "Sat"}
     };
     if (weekday < 0 || weekday > 6) {
-        return "未知";
+        return tr("未知", "Unknown");
     }
-    return kWeekdays[weekday];
+    return tr(kWeekdays[weekday]);
 }
 
 int ClockService::daysInMonth(int year, int month)

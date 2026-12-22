@@ -409,6 +409,7 @@ void SettingsApp::buildTimeZone(lv_obj_t *parent)
         lv_obj_set_style_border_color(step, color(kBorderSubtle), 0);
         lv_obj_set_user_data(step, reinterpret_cast<void *>(static_cast<intptr_t>(deltas[i])));
         lv_obj_add_event_cb(step, onOffsetStep, LV_EVENT_SHORT_CLICKED, this);
+        lv_obj_add_event_cb(step, onOffsetStep, LV_EVENT_LONG_PRESSED, this);
         lv_obj_add_event_cb(step, onOffsetStep, LV_EVENT_LONG_PRESSED_REPEAT, this);
     }
     auto *save = createPillButton(parent, tr("保存时区", "Save time zone"), kAccentVioletFg, kTextOnAccent,

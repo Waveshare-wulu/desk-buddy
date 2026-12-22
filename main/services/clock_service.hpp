@@ -35,6 +35,7 @@ public:
     bool isRtcPresent() const { return _rtc_present.load(); }
 
     DateTime getNow() const;
+    static bool canStoreLocalTime(const DateTime &date);
     bool setEpoch(time_t epoch);
 
     static const char *weekdayLabel(int weekday);

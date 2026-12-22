@@ -28,7 +28,7 @@ uint8_t decToBcd(uint8_t dec)
     return static_cast<uint8_t>(((dec / 10) << 4) | (dec % 10));
 }
 
-time_t rtcEpoch(const DateTime &dt)
+time_t epochAtOffset(const DateTime &dt, int offsetSeconds)
 {
     struct tm rtc{};
     rtc.tm_year = dt.year - 1900;
@@ -37,7 +37,14 @@ time_t rtcEpoch(const DateTime &dt)
     rtc.tm_hour = dt.hour;
     rtc.tm_min = dt.minute;
     rtc.tm_sec = dt.second;
-    return timegm(&rtc) - kRtcOffsetSeconds;
+    return timegm(&rtc) - offsetSeconds;
+}
+
+bool inRtcRange(time_t epoch)
+{
+    static const time_t first = epochAtOffset({.year = 2024}, ClockService::kMaxUtcOffset * 60);
+    static const time_t end = epochAtOffset({.year = 2100}, kRtcOffsetSeconds);
+    return epoch >= first && epoch < end;
 }
 
 bool syncSystemClock(time_t epoch)
@@ -96,7 +103,7 @@ bool ClockService::init(i2c_master_bus_handle_t i2c_bus, int utc_offset_minutes)
     DateTime dt{};
     if (readRtc(dt)) {
         _rtc_present = true;
-        if (dt.valid && syncSystemClock(rtcEpoch(dt))) {
+        if (dt.valid && syncSystemClock(epochAtOffset(dt, kRtcOffsetSeconds))) {
             _time_valid = true;
             ESP_LOGI(TAG, "RTC time loaded: %04d-%02d-%02d %02d:%02d:%02d",
                      dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second);
@@ -133,12 +140,13 @@ bool ClockService::readRtc(DateTime &out)
     out.year = 2000 + bcdToDec(raw[6]);
 
     out.valid = !os_stopped &&
-                out.year >= 2024 && out.year <= 2099 &&
+                out.year >= 2023 && out.year <= 2099 &&
                 out.month >= 1 && out.month <= 12 &&
                 out.day >= 1 && out.day <= daysInMonth(out.year, out.month) &&
                 out.hour >= 0 && out.hour <= 23 &&
                 out.minute >= 0 && out.minute <= 59 &&
-                out.second >= 0 && out.second <= 59;
+                out.second >= 0 && out.second <= 59 &&
+                inRtcRange(epochAtOffset(out, kRtcOffsetSeconds));
 
     return true;
 }
@@ -162,11 +170,20 @@ bool ClockService::writeRtc(const DateTime &dt)
     return err == ESP_OK;
 }
 
+bool ClockService::canStoreLocalTime(const DateTime &date)
+{
+    return date.year >= 2024 && date.year <= 2099 &&
+           inRtcRange(epochAtOffset(date, instance().utcOffsetMinutes() * 60));
+}
+
 bool ClockService::setEpoch(time_t epoch)
 {
+    if (!inRtcRange(epoch)) {
+        return false;
+    }
     const time_t rtc_epoch = epoch + kRtcOffsetSeconds;
     struct tm rtc{};
-    if (!gmtime_r(&rtc_epoch, &rtc) || rtc.tm_year < 124 || rtc.tm_year > 199) {
+    if (!gmtime_r(&rtc_epoch, &rtc)) {
         return false;
     }
     const DateTime dt{
